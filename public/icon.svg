@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 110" width="512" height="512">
+  <rect width="120" height="110" rx="22" fill="#ffffff" />
+  <!-- Left Navy Blue Roof Slope -->
+  <path d="M57.5 14.1 L7.5 54.1 L12.5 59.9 L57.5 23.1 Z" fill="#0B4A8B" />
+  <!-- Right Green Roof Slope with Chimney -->
+  <path d="M62.5 14.1 L82 29.7 L82 17 L92 17 L92 37.7 L112.5 54.1 L107.5 59.9 L62.5 23.1 Z" fill="#56C20A" />
+  <!-- Left Navy Blue House Wall with E Cutout -->
+  <path d="M22 57.5 L57.5 28.7 L57.5 58 L40 58 L40 66 L57.5 66 L57.5 75 L40 75 L40 83 L57.5 83 L57.5 96 L22 96 Z" fill="#0B4A8B" />
+  <!-- Right Green House Wall -->
+  <path d="M62.5 28.7 L98 57.5 L98 96 L62.5 96 Z" fill="#56C20A" />
+</svg>

@@ -1,0 +1,887 @@
+import { useState, useEffect, lazy, Suspense } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { AlertTriangle, ShieldAlert, Lock, LayoutGrid } from 'lucide-react';
+
+import { 
+  Material, Customer, Transaction, Expense, StoreConfig, Deposit, UserAccount, 
+  Employee, EmployeeRoleDef, AttendanceRecord, KasbonRecord, PayrollRecord, PurchaseOrder,
+  ItemCategory, DeliveryZone, AreaPricingRule, DistancePricingConfig, Quotation, SavedFleetVehicle
+} from './types';
+import { 
+  INITIAL_MATERIALS, 
+  INITIAL_CUSTOMERS, 
+  INITIAL_TRANSACTIONS, 
+  INITIAL_EXPENSES, 
+  INITIAL_CONFIG,
+  INITIAL_USERS,
+  INITIAL_DEPOSITS,
+  INITIAL_EMPLOYEES,
+  INITIAL_EMPLOYEE_ROLES,
+  INITIAL_ATTENDANCE,
+  INITIAL_KASBON,
+  INITIAL_PAYROLLS,
+  INITIAL_PURCHASES,
+  INITIAL_CATEGORIES,
+  INITIAL_DELIVERY_ZONES,
+  INITIAL_AREA_RULES,
+  INITIAL_DISTANCE_PRICING_CONFIG,
+  INITIAL_QUOTATIONS
+} from './data/initialData';
+import { applyEditedTransactionEffects } from './utils/profitAndTransactionHelpers';
+import { persistSavedVehicles } from './utils/fleetStorage';
+
+// Eager Load Core Navigation & Menu Utama 4x2 Grid for Instant Startup
+import Sidebar from './components/Sidebar';
+import MenuGridView from './components/MenuGridView';
+import CashierView from './components/CashierView';
+import { BrandLogo } from './components/BrandLogo';
+import { OfflineIndicator } from './components/OfflineIndicator';
+
+// Lazy Load Secondary Modules to keep initial mobile load super fast
+const InventoryView = lazy(() => import('./components/InventoryView'));
+const CustomerView = lazy(() => import('./components/CustomerView'));
+const ExpensesView = lazy(() => import('./components/ExpensesView'));
+const ReportsView = lazy(() => import('./components/ReportsView'));
+const BackupView = lazy(() => import('./components/BackupView'));
+const DepositView = lazy(() => import('./components/DepositView'));
+const EmployeeAttendanceView = lazy(() => import('./components/EmployeeAttendanceView'));
+const PurchaseView = lazy(() => import('./components/PurchaseView'));
+const GoogleSheetsView = lazy(() => import('./components/GoogleSheetsView'));
+const ExcelUploadView = lazy(() => import('./components/ExcelUploadView'));
+const DistancePricingView = lazy(() => import('./components/DistancePricingView'));
+const SettingsView = lazy(() => import('./components/SettingsView'));
+const QuotationView = lazy(() => import('./components/QuotationView'));
+const ReceiptSettingsModal = lazy(() => import('./components/ReceiptSettingsModal'));
+const ReceiptModal = lazy(() => import('./components/ReceiptModal'));
+
+export default function App() {
+  // Global Shared States (Durable Local Storage Sync)
+  const [materials, setMaterials] = useState<Material[]>(() => {
+    const saved = localStorage.getItem('tberina_materials');
+    return saved ? JSON.parse(saved) : INITIAL_MATERIALS;
+  });
+
+  const [customers, setCustomers] = useState<Customer[]>(() => {
+    const saved = localStorage.getItem('tberina_customers');
+    return saved ? JSON.parse(saved) : INITIAL_CUSTOMERS;
+  });
+
+  const [transactions, setTransactions] = useState<Transaction[]>(() => {
+    const saved = localStorage.getItem('tberina_transactions');
+    return saved ? JSON.parse(saved) : INITIAL_TRANSACTIONS;
+  });
+
+  const [expenses, setExpenses] = useState<Expense[]>(() => {
+    const saved = localStorage.getItem('tberina_expenses');
+    return saved ? JSON.parse(saved) : INITIAL_EXPENSES;
+  });
+
+  const [config, setConfig] = useState<StoreConfig>(() => {
+    const saved = localStorage.getItem('tberina_config');
+    return saved ? JSON.parse(saved) : INITIAL_CONFIG;
+  });
+
+  const [deposits, setDeposits] = useState<Deposit[]>(() => {
+    const saved = localStorage.getItem('tberina_deposits');
+    return saved ? JSON.parse(saved) : INITIAL_DEPOSITS;
+  });
+
+  const [users, setUsers] = useState<UserAccount[]>(() => {
+    const saved = localStorage.getItem('tberina_users');
+    return saved ? JSON.parse(saved) : INITIAL_USERS;
+  });
+
+  const [currentUser, setCurrentUser] = useState<UserAccount>(() => {
+    const saved = localStorage.getItem('tberina_current_user');
+    return saved ? JSON.parse(saved) : INITIAL_USERS[0];
+  });
+
+  // Employee, Attendance, Kasbon & Payroll States
+  const [employees, setEmployees] = useState<Employee[]>(() => {
+    const saved = localStorage.getItem('tberina_employees');
+    return saved ? JSON.parse(saved) : INITIAL_EMPLOYEES;
+  });
+
+  const [employeeRoles, setEmployeeRoles] = useState<EmployeeRoleDef[]>(() => {
+    const saved = localStorage.getItem('tberina_employee_roles');
+    return saved ? JSON.parse(saved) : INITIAL_EMPLOYEE_ROLES;
+  });
+
+  const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>(() => {
+    const saved = localStorage.getItem('tberina_attendance');
+    return saved ? JSON.parse(saved) : INITIAL_ATTENDANCE;
+  });
+
+  const [kasbonRecords, setKasbonRecords] = useState<KasbonRecord[]>(() => {
+    const saved = localStorage.getItem('tberina_kasbon');
+    return saved ? JSON.parse(saved) : INITIAL_KASBON;
+  });
+
+  const [payrollRecords, setPayrollRecords] = useState<PayrollRecord[]>(() => {
+    const saved = localStorage.getItem('tberina_payrolls');
+    return saved ? JSON.parse(saved) : INITIAL_PAYROLLS;
+  });
+
+  // Inventory Purchases State (Restock Kulakan)
+  const [purchases, setPurchases] = useState<PurchaseOrder[]>(() => {
+    const saved = localStorage.getItem('tberina_purchases');
+    return saved ? JSON.parse(saved) : INITIAL_PURCHASES;
+  });
+
+  // Item Categories State (Pengelompokkan Jenis Barang)
+  const [categories, setCategories] = useState<ItemCategory[]>(() => {
+    const saved = localStorage.getItem('tberina_categories');
+    return saved ? JSON.parse(saved) : INITIAL_CATEGORIES;
+  });
+
+  // Delivery Zones, Area Rules & Distance Pricing Config States
+  const [zones, setZones] = useState<DeliveryZone[]>(() => {
+    const saved = localStorage.getItem('tberina_delivery_zones');
+    return saved ? JSON.parse(saved) : INITIAL_DELIVERY_ZONES;
+  });
+
+  const [areaRules, setAreaRules] = useState<AreaPricingRule[]>(() => {
+    const saved = localStorage.getItem('tberina_area_rules');
+    return saved ? JSON.parse(saved) : INITIAL_AREA_RULES;
+  });
+
+  const [pricingConfig, setPricingConfig] = useState<DistancePricingConfig>(() => {
+    const saved = localStorage.getItem('tberina_distance_pricing_config');
+    return saved ? JSON.parse(saved) : INITIAL_DISTANCE_PRICING_CONFIG;
+  });
+
+  // Client Quotations State (Menu Penawaran Client)
+  const [quotations, setQuotations] = useState<Quotation[]>(() => {
+    const saved = localStorage.getItem('tberina_quotations');
+    return saved ? JSON.parse(saved) : INITIAL_QUOTATIONS;
+  });
+  const [prefillQuotation, setPrefillQuotation] = useState<Quotation | null>(null);
+
+  // UI Navigation / Layout States (Default to 2x4 Menu Grid after user login)
+  const [activeTab, setActiveTab] = useState<string>('home');
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
+  const [activeReceipt, setActiveReceipt] = useState<Transaction | null>(null);
+  const [isReceiptSettingsOpen, setIsReceiptSettingsOpen] = useState<boolean>(false);
+
+  // PIN Verification and User Switch States
+  const [isSwitchUserOpen, setIsSwitchUserOpen] = useState(false);
+  const [selectedSwitchUser, setSelectedSwitchUser] = useState<UserAccount | null>(null);
+  const [enteredPin, setEnteredPin] = useState('');
+  const [pinError, setPinError] = useState(false);
+
+  // Synchronize States to Local Storage on Change
+  useEffect(() => {
+    localStorage.setItem('tberina_materials', JSON.stringify(materials));
+  }, [materials]);
+
+  useEffect(() => {
+    localStorage.setItem('tberina_customers', JSON.stringify(customers));
+  }, [customers]);
+
+  useEffect(() => {
+    localStorage.setItem('tberina_transactions', JSON.stringify(transactions));
+  }, [transactions]);
+
+  useEffect(() => {
+    localStorage.setItem('tberina_expenses', JSON.stringify(expenses));
+  }, [expenses]);
+
+  useEffect(() => {
+    localStorage.setItem('tberina_config', JSON.stringify(config));
+  }, [config]);
+
+  useEffect(() => {
+    localStorage.setItem('tberina_deposits', JSON.stringify(deposits));
+  }, [deposits]);
+
+  useEffect(() => {
+    localStorage.setItem('tberina_users', JSON.stringify(users));
+  }, [users]);
+
+  useEffect(() => {
+    localStorage.setItem('tberina_current_user', JSON.stringify(currentUser));
+  }, [currentUser]);
+
+  useEffect(() => {
+    localStorage.setItem('tberina_employees', JSON.stringify(employees));
+  }, [employees]);
+
+  useEffect(() => {
+    localStorage.setItem('tberina_employee_roles', JSON.stringify(employeeRoles));
+  }, [employeeRoles]);
+
+  useEffect(() => {
+    localStorage.setItem('tberina_attendance', JSON.stringify(attendanceRecords));
+  }, [attendanceRecords]);
+
+  useEffect(() => {
+    localStorage.setItem('tberina_kasbon', JSON.stringify(kasbonRecords));
+  }, [kasbonRecords]);
+
+  useEffect(() => {
+    localStorage.setItem('tberina_payrolls', JSON.stringify(payrollRecords));
+  }, [payrollRecords]);
+
+  useEffect(() => {
+    localStorage.setItem('tberina_purchases', JSON.stringify(purchases));
+  }, [purchases]);
+
+  useEffect(() => {
+    localStorage.setItem('tberina_categories', JSON.stringify(categories));
+  }, [categories]);
+
+  useEffect(() => {
+    localStorage.setItem('tberina_delivery_zones', JSON.stringify(zones));
+  }, [zones]);
+
+  useEffect(() => {
+    localStorage.setItem('tberina_area_rules', JSON.stringify(areaRules));
+  }, [areaRules]);
+
+  useEffect(() => {
+    localStorage.setItem('tberina_distance_pricing_config', JSON.stringify(pricingConfig));
+  }, [pricingConfig]);
+
+  useEffect(() => {
+    localStorage.setItem('tberina_quotations', JSON.stringify(quotations));
+  }, [quotations]);
+
+  // Calculate low stock notification statistics
+  const lowStockMaterials = materials.filter(item => item.stock <= item.minStock);
+  const lowStockCount = lowStockMaterials.length;
+
+  // Restore/Import database backup callback (invoked by BackupView)
+  const handleRestoreDatabase = (data: {
+    materials: Material[];
+    customers: Customer[];
+    transactions: Transaction[];
+    expenses: Expense[];
+    config: StoreConfig;
+    purchases?: PurchaseOrder[];
+    quotations?: Quotation[];
+    zones?: DeliveryZone[];
+    areaRules?: AreaPricingRule[];
+    pricingConfig?: DistancePricingConfig;
+  }) => {
+    setMaterials(data.materials);
+    setCustomers(data.customers);
+    setTransactions(data.transactions);
+    setExpenses(data.expenses);
+    setConfig(data.config);
+    if (data.purchases) {
+      setPurchases(data.purchases);
+    }
+    if (data.quotations) {
+      setQuotations(data.quotations);
+    }
+    if (data.zones) {
+      setZones(data.zones);
+    }
+    if (data.areaRules) {
+      setAreaRules(data.areaRules);
+    }
+    if (data.pricingConfig) {
+      setPricingConfig(data.pricingConfig);
+    }
+  };
+
+  // Edit & Reconcile Transaction History (Stock, Beli Titip Deposit, and Customer Debt)
+  const handleUpdateTransaction = (originalTx: Transaction, updatedTx: Transaction) => {
+    const { nextMaterials, nextCustomers, nextDeposits } = applyEditedTransactionEffects({
+      originalTx,
+      updatedTx,
+      materials,
+      customers,
+      deposits,
+    });
+    setTransactions((prev) => prev.map((t) => (t.id === updatedTx.id ? updatedTx : t)));
+    setMaterials(nextMaterials);
+    setCustomers(nextCustomers);
+    setDeposits(nextDeposits);
+  };
+
+  // Save fleet vehicle plates / drivers so Surat Jalan never needs retyping
+  const handleSaveVehicles = (vehicles: SavedFleetVehicle[]) => {
+    persistSavedVehicles(vehicles);
+    setConfig((prev) => ({ ...prev, savedVehicles: vehicles }));
+  };
+
+  // Update delivery info snapshot when user edits driver/plate inside Surat Jalan modal
+  const handleUpdateReceiptDeliveryInfo = (
+    txId: string,
+    vehicleNumber: string,
+    driverName: string,
+    customerAddress: string,
+    notes: string
+  ) => {
+    setTransactions((prev) =>
+      prev.map((t) =>
+        t.id === txId
+          ? {
+              ...t,
+              vehicleNumber: vehicleNumber || undefined,
+              driverName: driverName || undefined,
+              customerAddress: customerAddress || t.customerAddress,
+              notes: notes || t.notes,
+            }
+          : t
+      )
+    );
+    setActiveReceipt((prev) =>
+      prev && prev.id === txId
+        ? {
+            ...prev,
+            vehicleNumber: vehicleNumber || undefined,
+            driverName: driverName || undefined,
+            customerAddress: customerAddress || prev.customerAddress,
+            notes: notes || prev.notes,
+          }
+        : prev
+    );
+  };
+
+  // Helper to reprint from history list
+  const handleReprint = (tx: Transaction) => {
+    setActiveReceipt(tx);
+  };
+
+  const handleSelectUserToSwitch = (user: UserAccount) => {
+    if (user.id === currentUser.id) {
+      setIsSwitchUserOpen(false);
+      return;
+    }
+    setSelectedSwitchUser(user);
+    setEnteredPin('');
+    setPinError(false);
+  };
+
+  const handleKeyPress = (num: string) => {
+    if (enteredPin.length < 4) {
+      const newPin = enteredPin + num;
+      setEnteredPin(newPin);
+      
+      if (newPin.length === 4) {
+        if (selectedSwitchUser && newPin === selectedSwitchUser.pin) {
+          setCurrentUser(selectedSwitchUser);
+          setSelectedSwitchUser(null);
+          setIsSwitchUserOpen(false);
+          setEnteredPin('');
+          setActiveTab('home');
+        } else {
+          setPinError(true);
+          setTimeout(() => {
+            setEnteredPin('');
+            setPinError(false);
+          }, 1000);
+        }
+      }
+    }
+  };
+
+  const handleBackspace = () => {
+    setEnteredPin(prev => prev.slice(0, -1));
+  };
+
+  return (
+    <div className="flex bg-slate-100 min-h-screen text-slate-900">
+      
+      {/* 1. Sidebar Navigation */}
+      <Sidebar
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        isOpen={sidebarOpen}
+        setIsOpen={setSidebarOpen}
+        lowStockCount={lowStockCount}
+        allowedTabs={currentUser.role === 'owner' ? undefined : currentUser.allowedTabs}
+        userRole={currentUser.role}
+        onOpenReceiptSettings={() => setIsReceiptSettingsOpen(true)}
+      />
+
+      {/* 2. Main Workspace */}
+      <div className="flex-1 flex flex-col min-w-0">
+        
+        {/* Top Sticky Header */}
+        <header className="sticky top-0 bg-white border-b border-slate-200/80 px-4 md:px-8 flex items-center justify-between z-20 h-14 md:h-16 shadow-xs">
+          <div className="flex items-center gap-3 min-w-0">
+            {activeTab !== 'home' ? (
+              <button
+                type="button"
+                id="btn-header-back-home"
+                onClick={() => setActiveTab('home')}
+                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer whitespace-nowrap"
+              >
+                <LayoutGrid className="w-3.5 h-3.5 text-[#0B4A8B]" />
+                <span>Menu Utama</span>
+              </button>
+            ) : (
+              <div className="hidden md:block">
+                <BrandLogo
+                  variant="full"
+                  size="sm"
+                  storeName={config.name}
+                  tagline="Material Siap Kirim Kilat"
+                />
+              </div>
+            )}
+            <span className="text-slate-300 font-light hidden sm:inline">|</span>
+            <div className="text-xs md:text-sm text-slate-500 font-semibold hidden sm:block truncate">
+              {new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' })}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 md:gap-4 shrink-0">
+            {/* Low stock alert */}
+            {lowStockCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('inventory')}
+                className="flex items-center gap-1.5 bg-orange-500 text-white px-2.5 md:px-3 py-1.5 rounded-xl text-[10px] md:text-xs font-bold cursor-pointer hover:bg-orange-600 transition-colors active:scale-95 whitespace-nowrap"
+              >
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                <span>{lowStockCount} Stok Kritis</span>
+              </button>
+            )}
+
+            {/* User Profile Info on Right */}
+            <button
+              type="button"
+              onClick={() => setIsSwitchUserOpen(true)}
+              className="flex items-center gap-2.5 border-l border-slate-200 pl-3 md:pl-4 cursor-pointer hover:opacity-80 transition-opacity active:scale-95 text-left"
+            >
+              <div className="text-right hidden xs:block">
+                <div className="text-xs md:text-sm font-bold text-slate-800">{currentUser.username}</div>
+                <div className="text-[10px] text-slate-500 font-semibold uppercase tracking-wide">{currentUser.role}</div>
+              </div>
+              <div className="w-9 h-9 rounded-full bg-[#0B4A8B] text-white flex items-center justify-center font-bold text-xs font-sans">
+                {currentUser.username.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+              </div>
+            </button>
+          </div>
+        </header>
+
+        {/* Dynamic Tab Workspace Container */}
+        <main className="p-3 sm:p-4 md:p-6 lg:p-8 flex-1 overflow-y-auto mt-14 md:mt-0 pb-24 md:pb-8">
+          <Suspense
+            fallback={
+              <div className="flex items-center justify-center py-20">
+                <div className="flex items-center gap-3 bg-white px-5 py-3 rounded-2xl shadow-sm border border-slate-200 text-xs font-bold text-slate-600">
+                  <div className="w-4 h-4 border-2 border-[#0B4A8B] border-t-transparent rounded-full animate-spin" />
+                  <span>Memuat modul...</span>
+                </div>
+              </div>
+            }
+          >
+            <div className="h-full">
+              {activeTab === 'home' && (
+                <MenuGridView
+                  currentUser={currentUser}
+                  config={config}
+                  onSelectFeature={(tabId) => setActiveTab(tabId)}
+                  onOpenSwitchUser={() => setIsSwitchUserOpen(true)}
+                  stats={{
+                    materialsCount: materials.length,
+                    lowStockCount,
+                    customersCount: customers.length,
+                    transactionsCount: transactions.length,
+                    purchasesCount: purchases.length,
+                    activeDepositsCount: deposits.filter((d) => d.status === 'Aktif').length,
+                    employeesCount: employees.length,
+                    expensesCount: expenses.length,
+                    activeZonesCount: zones.filter((z) => z.isActive).length,
+                    quotationsCount: quotations.length,
+                  }}
+                />
+              )}
+              {activeTab === 'cashier' && (
+                <CashierView
+                  materials={materials}
+                  setMaterials={setMaterials}
+                  customers={customers}
+                  setCustomers={setCustomers}
+                  transactions={transactions}
+                  setTransactions={setTransactions}
+                  onCheckoutSuccess={(tx) => {
+                    if (prefillQuotation) {
+                      setQuotations((prev) =>
+                        prev.map((q) =>
+                          q.id === prefillQuotation.id
+                            ? {
+                                ...q,
+                                status: 'Disetujui',
+                                convertedInvoiceNumber: tx.invoiceNumber,
+                                updatedAt: new Date().toISOString(),
+                              }
+                            : q
+                        )
+                      );
+                    }
+                    setActiveReceipt(tx);
+                  }}
+                  setDeposits={setDeposits}
+                  deposits={deposits}
+                  categories={categories}
+                  zones={zones}
+                  areaRules={areaRules}
+                  pricingConfig={pricingConfig}
+                  currentUser={currentUser}
+                  users={users}
+                  prefillQuotation={prefillQuotation}
+                  onClearPrefillQuotation={() => setPrefillQuotation(null)}
+                  config={config}
+                  onSaveVehicles={handleSaveVehicles}
+                />
+              )}
+
+              {activeTab === 'quotations' && (
+                <QuotationView
+                  quotations={quotations}
+                  setQuotations={setQuotations}
+                  materials={materials}
+                  customers={customers}
+                  zones={zones}
+                  areaRules={areaRules}
+                  pricingConfig={pricingConfig}
+                  config={config}
+                  onConvertToCashier={(q) => {
+                    setPrefillQuotation(q);
+                    setActiveTab('cashier');
+                  }}
+                />
+              )}
+
+              {activeTab === 'inventory' && (
+                <InventoryView
+                  materials={materials}
+                  setMaterials={setMaterials}
+                  categories={categories}
+                  setCategories={setCategories}
+                  deposits={deposits}
+                  onNavigateToSheets={() => setActiveTab('sheets')}
+                  onSelectForPos={() => setActiveTab('cashier')}
+                />
+              )}
+
+              {activeTab === 'purchases' && (
+                <PurchaseView
+                  materials={materials}
+                  setMaterials={setMaterials}
+                  purchases={purchases}
+                  setPurchases={setPurchases}
+                  config={config}
+                />
+              )}
+
+              {activeTab === 'customers' && (
+                <CustomerView
+                  customers={customers}
+                  setCustomers={setCustomers}
+                  setTransactions={setTransactions as any}
+                  zones={zones}
+                  areaRules={areaRules}
+                />
+              )}
+
+              {activeTab === 'deposit' && (
+                <DepositView
+                  deposits={deposits}
+                  setDeposits={setDeposits}
+                  customers={customers}
+                  materials={materials}
+                  setMaterials={setMaterials}
+                  config={config}
+                  onSaveVehicles={handleSaveVehicles}
+                />
+              )}
+
+              {activeTab === 'expenses' && (
+                <ExpensesView
+                  expenses={expenses}
+                  setExpenses={setExpenses}
+                />
+              )}
+
+              {activeTab === 'attendance' && (
+                <EmployeeAttendanceView
+                  employees={employees}
+                  setEmployees={setEmployees}
+                  employeeRoles={employeeRoles}
+                  setEmployeeRoles={setEmployeeRoles}
+                  attendanceRecords={attendanceRecords}
+                  setAttendanceRecords={setAttendanceRecords}
+                  kasbonRecords={kasbonRecords}
+                  setKasbonRecords={setKasbonRecords}
+                  payrollRecords={payrollRecords}
+                  setPayrollRecords={setPayrollRecords}
+                  expenses={expenses}
+                  setExpenses={setExpenses}
+                  config={config}
+                />
+              )}
+
+              {activeTab === 'reports' && (
+                <ReportsView
+                  transactions={transactions}
+                  expenses={expenses}
+                  config={config}
+                  payrolls={payrollRecords}
+                  purchases={purchases}
+                  zones={zones}
+                  materials={materials}
+                  customers={customers}
+                  onUpdateTransaction={handleUpdateTransaction}
+                  onReprintTransaction={handleReprint}
+                  onNavigateToSheets={() => setActiveTab('sheets')}
+                  onNavigateToExcelUpload={() => setActiveTab('excel_upload')}
+                  canAccessExcelUpload={currentUser.role === 'owner' || currentUser.allowedTabs?.includes('excel_upload') || currentUser.allowedTabs?.includes('bulk_upload')}
+                />
+              )}
+
+              {activeTab === 'pricing_settings' && (
+                <DistancePricingView
+                  currentUser={currentUser}
+                  zones={zones}
+                  setZones={setZones}
+                  areaRules={areaRules}
+                  setAreaRules={setAreaRules}
+                  pricingConfig={pricingConfig}
+                  setPricingConfig={setPricingConfig}
+                  materials={materials}
+                  setMaterials={setMaterials}
+                  customers={customers}
+                  setCustomers={setCustomers}
+                />
+              )}
+
+              {activeTab === 'sheets' && (
+                <GoogleSheetsView
+                  materials={materials}
+                  setMaterials={setMaterials}
+                  customers={customers}
+                  transactions={transactions}
+                  expenses={expenses}
+                  deposits={deposits}
+                  purchases={purchases}
+                  config={config}
+                  setConfig={setConfig}
+                />
+              )}
+
+              {activeTab === 'excel_upload' && (
+                <ExcelUploadView
+                  materials={materials}
+                  setMaterials={setMaterials}
+                  customers={customers}
+                  setCustomers={setCustomers}
+                  transactions={transactions}
+                  setTransactions={setTransactions}
+                  currentUser={currentUser}
+                  onNavigateToReports={() => setActiveTab('reports')}
+                />
+              )}
+
+              {activeTab === 'settings' && (
+                <SettingsView
+                  config={config}
+                  setConfig={setConfig}
+                  currentUser={currentUser}
+                  onNavigateTab={setActiveTab}
+                />
+              )}
+
+              {activeTab === 'backup' && (
+                <BackupView
+                  materials={materials}
+                  customers={customers}
+                  transactions={transactions}
+                  expenses={expenses}
+                  config={config}
+                  setConfig={setConfig}
+                  purchases={purchases}
+                  quotations={quotations}
+                  zones={zones}
+                  areaRules={areaRules}
+                  pricingConfig={pricingConfig}
+                  onRestoreDatabase={handleRestoreDatabase}
+                  users={users}
+                  setUsers={setUsers}
+                  onOpenReceiptSettings={() => setIsReceiptSettingsOpen(true)}
+                  onNavigateToSheets={() => setActiveTab('sheets')}
+                />
+              )}
+            </div>
+          </Suspense>
+        </main>
+      </div>
+
+      {/* Offline Connectivity Indicator */}
+      <OfflineIndicator />
+
+      {/* 3. Global Print Modal (Thermal Struk & Surat Jalan) */}
+      <Suspense fallback={null}>
+        {activeReceipt && (
+          <ReceiptModal
+            transaction={activeReceipt}
+            config={config}
+            onClose={() => setActiveReceipt(null)}
+            onSaveVehicles={handleSaveVehicles}
+            onUpdateDeliveryInfo={handleUpdateReceiptDeliveryInfo}
+            onOpenReceiptSettings={() => {
+              setActiveReceipt(null);
+              setActiveTab('settings');
+            }}
+          />
+        )}
+      </Suspense>
+
+      {/* 4. Thermal Receipt & Store Logo Settings Modal */}
+      <Suspense fallback={null}>
+        {isReceiptSettingsOpen && (
+          <ReceiptSettingsModal
+            config={config}
+            setConfig={setConfig}
+            onClose={() => setIsReceiptSettingsOpen(false)}
+          />
+        )}
+      </Suspense>
+
+      {/* 4. Multi-User Selector Overlay */}
+      <AnimatePresence>
+        {isSwitchUserOpen && (
+          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-white rounded-3xl p-6 max-w-sm w-full border border-slate-100 shadow-2xl space-y-6 font-sans text-center"
+            >
+              <div className="flex flex-col items-center gap-2.5">
+                <BrandLogo
+                  variant="full"
+                  size="md"
+                  storeName={config.name}
+                  tagline="Material Siap Kirim Kilat"
+                />
+                <h3 className="font-sans font-black text-base text-slate-900 pt-1">Masuk / Ganti Akun Pengguna</h3>
+                <p className="text-xs text-slate-500">Pilih pengguna untuk masuk ke Menu Grid 4×2</p>
+              </div>
+
+              {/* Users account lists */}
+              <div className="space-y-2 text-left">
+                {users.map(u => {
+                  const isActive = u.id === currentUser.id;
+                  return (
+                    <button
+                      key={u.id}
+                      onClick={() => handleSelectUserToSwitch(u)}
+                      className={`w-full p-4 rounded-2xl border text-left flex items-center justify-between transition-all
+                        ${isActive 
+                          ? 'bg-amber-500/5 border-amber-400' 
+                          : 'bg-slate-50 border-slate-100 hover:bg-slate-100'
+                        }
+                      `}
+                    >
+                      <div>
+                        <div className="text-sm font-bold text-slate-950 flex items-center gap-2">
+                          {u.username}
+                          {isActive && (
+                            <span className="w-1.5 h-1.5 bg-green-500 rounded-full"></span>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-slate-400 font-extrabold uppercase tracking-widest">{u.role}</span>
+                      </div>
+
+                      <span className="text-[10px] font-bold text-amber-600 uppercase tracking-widest">
+                        {isActive ? 'Aktif' : 'Pilih ➜'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsSwitchUserOpen(false)}
+                className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-2xl text-xs transition-colors"
+              >
+                Batal / Tutup
+              </button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* 5. Tactile PIN Entry Keyboard Overlay */}
+      <AnimatePresence>
+        {selectedSwitchUser && (
+          <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4 z-55">
+            <motion.div
+              initial={{ y: 20, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 20, opacity: 0 }}
+              className="bg-white rounded-3xl p-6 max-w-xs w-full shadow-2xl text-center space-y-6"
+            >
+              <div className="flex flex-col items-center gap-1">
+                <Lock className="w-8 h-8 text-amber-500 mb-1" />
+                <h4 className="font-sans font-black text-md text-slate-900">Verifikasi PIN Otoritas</h4>
+                <p className="text-xs text-slate-400">Masuk sebagai <strong className="text-slate-800">{selectedSwitchUser.username}</strong></p>
+              </div>
+
+              {/* PIN Code Circles */}
+              <div className="flex justify-center gap-4 py-2">
+                {[0, 1, 2, 3].map((idx) => (
+                  <div 
+                    key={idx} 
+                    className={`w-4 h-4 rounded-full border-2 transition-all duration-150
+                      ${enteredPin.length > idx 
+                        ? 'bg-amber-500 border-amber-500 scale-110 shadow-sm shadow-amber-500/20' 
+                        : 'border-slate-300'
+                      }
+                      ${pinError ? 'bg-red-500 border-red-500 animate-pulse' : ''}
+                    `}
+                  />
+                ))}
+              </div>
+
+              {pinError && (
+                <div className="text-xs text-red-600 font-bold flex items-center justify-center gap-1">
+                  <ShieldAlert className="w-3.5 h-3.5" /> PIN Salah! Silakan coba lagi.
+                </div>
+              )}
+
+              {/* Tactile Keypad */}
+              <div className="grid grid-cols-3 gap-3 max-w-[200px] mx-auto pt-2">
+                {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(num => (
+                  <button
+                    key={num}
+                    onClick={() => handleKeyPress(num)}
+                    className="w-12 h-12 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 border border-slate-200/50 rounded-full font-mono text-base font-black text-slate-800 transition-colors flex items-center justify-center shadow-xs"
+                  >
+                    {num}
+                  </button>
+                ))}
+                <button
+                  onClick={() => setSelectedSwitchUser(null)}
+                  className="w-12 h-12 bg-red-50 hover:bg-red-100 text-red-600 font-black rounded-full text-[10px] transition-colors flex items-center justify-center"
+                >
+                  BATAL
+                </button>
+                <button
+                  onClick={() => handleKeyPress('0')}
+                  className="w-12 h-12 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 border border-slate-200/50 rounded-full font-mono text-base font-black text-slate-800 transition-colors flex items-center justify-center shadow-xs"
+                >
+                  0
+                </button>
+                <button
+                  onClick={handleBackspace}
+                  className="w-12 h-12 bg-amber-50 hover:bg-amber-100 text-amber-700 font-black rounded-full text-[10px] transition-colors flex items-center justify-center"
+                >
+                  HAPUS
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

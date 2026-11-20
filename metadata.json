@@ -1,0 +1,6 @@
+{
+  "name": "Kasir TB.ERINA",
+  "description": "Aplikasi Kasir dan Inventaris Material Bangunan dengan Integrasi Google Sheets, Laporan Keuangan, Cetak Nota Thermal & Surat Jalan, dan Backup Cloud untuk TB.ERINA.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
