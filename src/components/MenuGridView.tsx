@@ -3,7 +3,7 @@ import {
   ShoppingCart, Package, Truck, Users, ClipboardList, UserCheck, BarChart3,
   Receipt, MapPin, FileSpreadsheet, FileUp, Settings, Database, SlidersHorizontal,
   ArrowLeft, ArrowRight, Eye, EyeOff, RotateCcw, Check, ChevronLeft, ChevronRight,
-  ArrowLeftRight, LayoutGrid, KeyRound, Edit3, X, FileText
+  ArrowLeftRight, LayoutGrid, KeyRound, Edit3, X, FileText, LogOut
 } from 'lucide-react';
 import { StoreConfig, UserAccount } from '../types';
 import { UPLOADED_BRAND_LOGO_URL } from './BrandLogo';
@@ -247,6 +247,7 @@ interface MenuGridViewProps {
   config: StoreConfig;
   onSelectFeature: (tabId: string) => void;
   onOpenSwitchUser: () => void;
+  onLogout?: () => void;
   stats: {
     materialsCount: number;
     lowStockCount: number;
@@ -275,6 +276,7 @@ export default function MenuGridView({
   config,
   onSelectFeature,
   onOpenSwitchUser,
+  onLogout,
   stats,
 }: MenuGridViewProps) {
   const allowedDefs = useMemo(() => {
@@ -511,6 +513,19 @@ export default function MenuGridView({
             {isEditMode ? <Check className="w-3.5 h-3.5" /> : <SlidersHorizontal className="w-3.5 h-3.5" />}
             <span>{isEditMode ? 'Selesai' : 'Atur'}</span>
           </button>
+
+          {onLogout && (
+            <button
+              type="button"
+              id="btn-logout-grid"
+              onClick={onLogout}
+              className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+              title="Keluar & Kunci Aplikasi"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Keluar</span>
+            </button>
+          )}
         </div>
       </div>
 

@@ -1,6 +1,6 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { AlertTriangle, ShieldAlert, Lock, LayoutGrid } from 'lucide-react';
+import { AlertTriangle, ShieldAlert, Lock, LayoutGrid, LogOut } from 'lucide-react';
 
 import { 
   Material, Customer, Transaction, Expense, StoreConfig, Deposit, UserAccount, 
@@ -29,10 +29,12 @@ import {
 } from './data/initialData';
 import { applyEditedTransactionEffects } from './utils/profitAndTransactionHelpers';
 import { persistSavedVehicles } from './utils/fleetStorage';
+import { restoreAuthenticatedUser, persistAuthenticatedUser } from './utils/authSession';
 
-// Eager Load Core Navigation & Menu Utama 4x2 Grid for Instant Startup
+// Eager Load Core Navigation, Welcome Lock Gate & Menu Utama 4x2 Grid for Instant Startup
 import Sidebar from './components/Sidebar';
 import MenuGridView from './components/MenuGridView';
+import WelcomeDashboard from './components/WelcomeDashboard';
 import CashierView from './components/CashierView';
 import { BrandLogo } from './components/BrandLogo';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -91,9 +93,8 @@ export default function App() {
     return saved ? JSON.parse(saved) : INITIAL_USERS;
   });
 
-  const [currentUser, setCurrentUser] = useState<UserAccount>(() => {
-    const saved = localStorage.getItem('tberina_current_user');
-    return saved ? JSON.parse(saved) : INITIAL_USERS[0];
+  const [currentUser, setCurrentUser] = useState<UserAccount | null>(() => {
+    return restoreAuthenticatedUser(users);
   });
 
   // Employee, Attendance, Kasbon & Payroll States
@@ -199,7 +200,7 @@ export default function App() {
   }, [users]);
 
   useEffect(() => {
-    localStorage.setItem('tberina_current_user', JSON.stringify(currentUser));
+    persistAuthenticatedUser(currentUser);
   }, [currentUser]);
 
   useEffect(() => {
@@ -346,13 +347,24 @@ export default function App() {
   };
 
   const handleSelectUserToSwitch = (user: UserAccount) => {
-    if (user.id === currentUser.id) {
+    if (currentUser && user.id === currentUser.id) {
       setIsSwitchUserOpen(false);
       return;
     }
     setSelectedSwitchUser(user);
     setEnteredPin('');
     setPinError(false);
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+    persistAuthenticatedUser(null);
+    setActiveReceipt(null);
+    setIsReceiptSettingsOpen(false);
+    setIsSwitchUserOpen(false);
+    setSelectedSwitchUser(null);
+    setSidebarOpen(false);
+    setActiveTab('home');
   };
 
   const handleKeyPress = (num: string) => {
@@ -382,6 +394,21 @@ export default function App() {
     setEnteredPin(prev => prev.slice(0, -1));
   };
 
+  // STRICT AUTH GATE: When user is NOT logged in, ONLY render the Welcome Dashboard.
+  // None of the POS modules, navigation, or features are mounted or usable.
+  if (!currentUser) {
+    return (
+      <WelcomeDashboard
+        config={config}
+        users={users}
+        onLoginSuccess={(loggedInUser) => {
+          setCurrentUser(loggedInUser);
+          setActiveTab('home');
+        }}
+      />
+    );
+  }
+
   return (
     <div className="flex bg-slate-100 min-h-screen text-slate-900">
       
@@ -395,6 +422,7 @@ export default function App() {
         allowedTabs={currentUser.role === 'owner' ? undefined : currentUser.allowedTabs}
         userRole={currentUser.role}
         onOpenReceiptSettings={() => setIsReceiptSettingsOpen(true)}
+        onLogout={handleLogout}
       />
 
       {/* 2. Main Workspace */}
@@ -442,20 +470,34 @@ export default function App() {
               </button>
             )}
 
-            {/* User Profile Info on Right */}
-            <button
-              type="button"
-              onClick={() => setIsSwitchUserOpen(true)}
-              className="flex items-center gap-2.5 border-l border-slate-200 pl-3 md:pl-4 cursor-pointer hover:opacity-80 transition-opacity active:scale-95 text-left"
-            >
-              <div className="text-right hidden xs:block">
-                <div className="text-xs md:text-sm font-bold text-slate-800">{currentUser.username}</div>
-                <div className="text-[10px] text-slate-500 font-semibold uppercase tracking-wide">{currentUser.role}</div>
-              </div>
-              <div className="w-9 h-9 rounded-full bg-[#0B4A8B] text-white flex items-center justify-center font-bold text-xs font-sans">
-                {currentUser.username.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
-              </div>
-            </button>
+            {/* User Profile Info & Logout on Right */}
+            <div className="flex items-center gap-2 border-l border-slate-200 pl-3 md:pl-4">
+              <button
+                type="button"
+                onClick={() => setIsSwitchUserOpen(true)}
+                className="flex items-center gap-2.5 cursor-pointer hover:opacity-80 transition-opacity active:scale-95 text-left"
+                title="Ganti Akun Pengguna"
+              >
+                <div className="text-right hidden xs:block">
+                  <div className="text-xs md:text-sm font-bold text-slate-800">{currentUser.username}</div>
+                  <div className="text-[10px] text-slate-500 font-semibold uppercase tracking-wide">{currentUser.role}</div>
+                </div>
+                <div className="w-9 h-9 rounded-full bg-[#0B4A8B] text-white flex items-center justify-center font-bold text-xs font-sans">
+                  {currentUser.username.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                </div>
+              </button>
+
+              <button
+                id="btn-logout-header"
+                type="button"
+                onClick={handleLogout}
+                className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/80 transition-colors cursor-pointer"
+                title="Keluar & Kunci Aplikasi"
+                aria-label="Keluar Aplikasi"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         </header>
 
@@ -478,6 +520,7 @@ export default function App() {
                   config={config}
                   onSelectFeature={(tabId) => setActiveTab(tabId)}
                   onOpenSwitchUser={() => setIsSwitchUserOpen(true)}
+                  onLogout={handleLogout}
                   stats={{
                     materialsCount: materials.length,
                     lowStockCount,
@@ -798,13 +841,24 @@ export default function App() {
                 })}
               </div>
 
-              <button
-                type="button"
-                onClick={() => setIsSwitchUserOpen(false)}
-                className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-2xl text-xs transition-colors"
-              >
-                Batal / Tutup
-              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsSwitchUserOpen(false)}
+                  className="py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-2xl text-xs transition-colors cursor-pointer"
+                >
+                  Batal / Tutup
+                </button>
+                <button
+                  id="btn-logout-modal"
+                  type="button"
+                  onClick={handleLogout}
+                  className="py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-2xl text-xs border border-rose-200 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Keluar</span>
+                </button>
+              </div>
             </motion.div>
           </div>
         )}

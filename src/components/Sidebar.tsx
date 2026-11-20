@@ -1,7 +1,7 @@
 import {
   ShoppingCart, Package, Users, BarChart3, Receipt, Database, Menu, X,
   AlertTriangle, Settings, ClipboardList, UserCheck, Truck, Sliders,
-  FileSpreadsheet, Download, FileUp, MapPin, LayoutGrid, FileText
+  FileSpreadsheet, Download, FileUp, MapPin, LayoutGrid, FileText, LogOut
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 
@@ -14,6 +14,7 @@ interface SidebarProps {
   allowedTabs?: string[];
   userRole?: 'owner' | 'admin' | 'kasir';
   onOpenReceiptSettings?: () => void;
+  onLogout?: () => void;
 }
 
 export default function Sidebar({
@@ -25,6 +26,7 @@ export default function Sidebar({
   allowedTabs,
   userRole,
   onOpenReceiptSettings,
+  onLogout,
 }: SidebarProps) {
   const allMenuItems = [
     { id: 'home', label: 'Menu Utama (Grid 4×2)', shortLabel: 'Menu', icon: LayoutGrid },
@@ -248,6 +250,23 @@ export default function Sidebar({
             </div>
             <span className="text-[10px] font-mono text-emerald-300">ZIP</span>
           </a>
+
+          {onLogout && (
+            <button
+              id="btn-logout-sidebar"
+              type="button"
+              onClick={() => {
+                setIsOpen(false);
+                onLogout();
+              }}
+              className="w-full flex items-center justify-between px-3.5 py-2.5 bg-rose-950/60 hover:bg-rose-900/80 text-rose-200 rounded-xl text-xs font-bold border border-rose-800/60 transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-2.5">
+                <LogOut className="w-4 h-4 text-rose-400" />
+                <span>Keluar / Kunci Aplikasi</span>
+              </div>
+            </button>
+          )}
         </div>
       </aside>
 
