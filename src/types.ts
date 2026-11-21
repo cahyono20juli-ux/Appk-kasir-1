@@ -286,6 +286,9 @@ export interface PurchaseOrder {
 export interface UserAccount {
   id: string;
   username: string;
+  email?: string;
+  firebaseUid?: string;
+  authProvider?: 'pin' | 'gmail';
   role: 'owner' | 'admin' | 'kasir';
   pin: string; // 4 to 6 digit PIN code for secure switching
   allowedTabs: string[]; // e.g. ['cashier', 'inventory', 'customers', 'expenses', 'reports', 'backup', 'deposit']

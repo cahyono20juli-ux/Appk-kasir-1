@@ -30,6 +30,8 @@ import {
 import { applyEditedTransactionEffects } from './utils/profitAndTransactionHelpers';
 import { persistSavedVehicles } from './utils/fleetStorage';
 import { restoreAuthenticatedUser, persistAuthenticatedUser } from './utils/authSession';
+import { testConnection } from './firebase';
+import { signOutFirebaseAuth } from './services/firebaseAuthService';
 
 // Eager Load Core Navigation, Welcome Lock Gate & Menu Utama 4x2 Grid for Instant Startup
 import Sidebar from './components/Sidebar';
@@ -169,6 +171,10 @@ export default function App() {
   const [selectedSwitchUser, setSelectedSwitchUser] = useState<UserAccount | null>(null);
   const [enteredPin, setEnteredPin] = useState('');
   const [pinError, setPinError] = useState(false);
+
+  useEffect(() => {
+    void testConnection();
+  }, []);
 
   // Synchronize States to Local Storage on Change
   useEffect(() => {
@@ -359,12 +365,29 @@ export default function App() {
   const handleLogout = () => {
     setCurrentUser(null);
     persistAuthenticatedUser(null);
+    void signOutFirebaseAuth();
     setActiveReceipt(null);
     setIsReceiptSettingsOpen(false);
     setIsSwitchUserOpen(false);
     setSelectedSwitchUser(null);
     setSidebarOpen(false);
     setActiveTab('home');
+  };
+
+  const handleRegisterOrUpdateUser = (registeredUser: UserAccount) => {
+    setUsers((prev) => {
+      const existsIdx = prev.findIndex(
+        (u) =>
+          u.id === registeredUser.id ||
+          (registeredUser.email &&
+            u.email &&
+            u.email.trim().toLowerCase() === registeredUser.email.trim().toLowerCase())
+      );
+      if (existsIdx >= 0) {
+        return prev.map((u, idx) => (idx === existsIdx ? registeredUser : u));
+      }
+      return [...prev, registeredUser];
+    });
   };
 
   const handleKeyPress = (num: string) => {
@@ -401,6 +424,7 @@ export default function App() {
       <WelcomeDashboard
         config={config}
         users={users}
+        onRegisterUser={handleRegisterOrUpdateUser}
         onLoginSuccess={(loggedInUser) => {
           setCurrentUser(loggedInUser);
           setActiveTab('home');

@@ -237,6 +237,20 @@ export default function Sidebar({
             </button>
           )}
 
+          {/* Direct Download APK Android Button */}
+          <a
+            id="btn-sidebar-download-apk"
+            href="/TB_ERINA_Kasir.apk"
+            download="TB_ERINA_Kasir.apk"
+            className="w-full flex items-center justify-between px-3.5 py-2.5 bg-[#0B4A8B]/40 hover:bg-[#0B4A8B]/70 text-sky-200 rounded-xl text-xs font-bold border border-sky-700/50 transition-colors"
+          >
+            <div className="flex items-center gap-2.5">
+              <Download className="w-4 h-4 text-[#56C20A]" />
+              <span>Unduh APK Android</span>
+            </div>
+            <span className="text-[10px] font-mono text-[#56C20A]">APK</span>
+          </a>
+
           {/* Direct Download ZIP Button */}
           <a
             id="btn-sidebar-download-zip"

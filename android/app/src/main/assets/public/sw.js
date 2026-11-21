@@ -87,10 +87,10 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "4fa1665d7985225f359df4de64a9f34f"
   }, {
     "url": "index.html",
-    "revision": "d4b602a77b728a49b1837ece2e0ed324"
+    "revision": "31ac3e5cfdc35daee8ab25ae308f0126"
   }, {
     "url": "icon.svg",
-    "revision": "2e1dbc71b525463f1a8950d4c33fa435"
+    "revision": "8f397eb44b53e4e08a433f86f2af8dd7"
   }, {
     "url": "apple-touch-icon.png",
     "revision": "1eed242ab2f201ef8439d4d66486ca27"
@@ -101,65 +101,74 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/vendor-xlsx-DSqvgYLF.js",
     "revision": null
   }, {
-    "url": "assets/vendor-react-gOlkdnj1.js",
+    "url": "assets/vendor-react-Cy6nN_Wv.js",
     "revision": null
   }, {
     "url": "assets/vendor-motion-BuCsX2zL.js",
     "revision": null
   }, {
-    "url": "assets/vendor-icons-Cj63bi_S.js",
+    "url": "assets/vendor-icons-CfxfhWCO.js",
     "revision": null
   }, {
-    "url": "assets/vendor-charts-DsEUCGcC.js",
+    "url": "assets/vendor-charts--qJCTtH3.js",
     "revision": null
   }, {
-    "url": "assets/index-CAnYjkT0.css",
+    "url": "assets/index-IkLQyjEB.js",
     "revision": null
   }, {
-    "url": "assets/index-BNRRmhC5.js",
+    "url": "assets/index-BtasP6Su.css",
     "revision": null
   }, {
-    "url": "assets/ReportsView-DJ-aQ2Un.js",
+    "url": "assets/SettingsView-ByYoH5Sd.js",
     "revision": null
   }, {
-    "url": "assets/ReceiptSettingsModal-CvYawn0d.js",
+    "url": "assets/ReportsView-s3ERLfOG.js",
     "revision": null
   }, {
-    "url": "assets/ReceiptModal-Ct67beP8.js",
+    "url": "assets/ReceiptSettingsModal-DAKswmcv.js",
     "revision": null
   }, {
-    "url": "assets/PurchaseView-VQkQOoyg.js",
+    "url": "assets/ReceiptModal-BEPcvxT0.js",
     "revision": null
   }, {
-    "url": "assets/InventoryView-DgghWZF-.js",
+    "url": "assets/QuotationView-rVJzpLG6.js",
     "revision": null
   }, {
-    "url": "assets/GoogleSheetsView-DgERhR9n.js",
+    "url": "assets/PurchaseView-DXWlFXW6.js",
     "revision": null
   }, {
-    "url": "assets/ExpensesView-CPUZbR5U.js",
+    "url": "assets/InventoryView-BUdumnMX.js",
     "revision": null
   }, {
-    "url": "assets/ExcelUploadView-DRZIppoH.js",
+    "url": "assets/GoogleSheetsView-CAxi5p7G.js",
     "revision": null
   }, {
-    "url": "assets/EmployeeAttendanceView-BfhEYQGK.js",
+    "url": "assets/ExpensesView-DD7ZaoGE.js",
     "revision": null
   }, {
-    "url": "assets/DepositView-DdGXM8cv.js",
+    "url": "assets/ExcelUploadView-BUq6xe8G.js",
     "revision": null
   }, {
-    "url": "assets/CustomerView-DbRHpT3o.js",
+    "url": "assets/EmployeeAttendanceView-PIoY6LNJ.js",
     "revision": null
   }, {
-    "url": "assets/BackupView-DMPPU8A0.js",
+    "url": "assets/DistancePricingView-BJIacVXM.js",
+    "revision": null
+  }, {
+    "url": "assets/DepositView-o409il_q.js",
+    "revision": null
+  }, {
+    "url": "assets/CustomerView-i9cmtU7Q.js",
+    "revision": null
+  }, {
+    "url": "assets/BackupView-C-g_34gI.js",
     "revision": null
   }, {
     "url": "apple-touch-icon.png",
     "revision": "1eed242ab2f201ef8439d4d66486ca27"
   }, {
     "url": "icon.svg",
-    "revision": "2e1dbc71b525463f1a8950d4c33fa435"
+    "revision": "8f397eb44b53e4e08a433f86f2af8dd7"
   }, {
     "url": "pwa-192x192.png",
     "revision": "4fa1665d7985225f359df4de64a9f34f"

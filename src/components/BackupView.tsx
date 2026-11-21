@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { Database, Download, Upload, Mail, CheckCircle2, AlertTriangle, RefreshCw, FileCode, Copy, ClipboardCheck, Shield, KeyRound, UserPlus2, Sliders, Printer, Image, FileSpreadsheet, ArrowRight, Archive, Smartphone, Laptop } from 'lucide-react';
 import { Material, Customer, Transaction, Expense, StoreConfig, UserAccount, PurchaseOrder, DeliveryZone, AreaPricingRule, DistancePricingConfig, Quotation } from '../types';
 import { toRupiah } from './ReceiptModal';
+import { isValidEmailAddress } from '../utils/authSession';
 
 interface BackupViewProps {
   materials: Material[];
@@ -71,6 +72,11 @@ export default function BackupView({
       alert('Nama pengguna tidak boleh kosong!');
       return;
     }
+    const cleanEmail = (editingUser.email || '').trim().toLowerCase();
+    if (cleanEmail && !isValidEmailAddress(cleanEmail)) {
+      alert('Format alamat email Gmail tidak valid!');
+      return;
+    }
     if (editingUser.pin.length !== 4) {
       alert('PIN keamanan harus terdiri dari 4 digit angka!');
       return;
@@ -80,12 +86,18 @@ export default function BackupView({
       return;
     }
 
+    const sanitizedUser: UserAccount = {
+      ...editingUser,
+      username: editingUser.username.trim(),
+      email: cleanEmail || undefined,
+    };
+
     setUsers(prev => {
-      const existing = prev.find(u => u.id === editingUser.id);
+      const existing = prev.find(u => u.id === sanitizedUser.id);
       if (existing) {
-        return prev.map(u => u.id === editingUser.id ? editingUser : u);
+        return prev.map(u => u.id === sanitizedUser.id ? sanitizedUser : u);
       } else {
-        return [...prev, editingUser];
+        return [...prev, sanitizedUser];
       }
     });
 
@@ -283,13 +295,22 @@ Sleman, D.I. Yogyakarta
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <a
+              id="btn-download-app-apk-main"
+              href="/TB_ERINA_Kasir.apk"
+              download="TB_ERINA_Kasir.apk"
+              className="px-5 py-3 bg-[#56C20A] hover:bg-[#49A808] text-slate-950 font-black rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-lg shadow-[#56C20A]/20 shrink-0 transform active:scale-95"
+            >
+              <Smartphone className="w-4 h-4 stroke-[2.5]" />
+              <span>Download APK Android (4.9 MB)</span>
+            </a>
+            <a
               id="btn-download-app-zip-main"
               href="/TB_ERINA_Aplikasi_Kasir.zip"
               download="TB_ERINA_Aplikasi_Kasir.zip"
               className="px-5 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black rounded-xl text-xs flex items-center justify-center gap-2.5 transition-all shadow-lg shadow-emerald-500/20 shrink-0 transform active:scale-95"
             >
               <Download className="w-4 h-4 stroke-[2.5]" />
-              <span>Download File ZIP (1.9 MB)</span>
+              <span>Download File ZIP</span>
             </a>
           </div>
         </div>
@@ -486,6 +507,12 @@ Sleman, D.I. Yogyakarta
                 <div className="flex items-start justify-between">
                   <div>
                     <h4 className="font-bold text-sm text-gray-950">{user.username}</h4>
+                    {user.email && (
+                      <div className="text-[10px] font-mono text-slate-500 truncate max-w-[170px] mt-0.5 flex items-center gap-1">
+                        <Mail className="w-3 h-3 text-blue-600 shrink-0" />
+                        <span className="truncate">{user.email}</span>
+                      </div>
+                    )}
                     <span className={`inline-block mt-1 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider
                       ${user.role === 'owner' 
                         ? 'bg-purple-100 text-purple-800' 
@@ -581,7 +608,7 @@ Sleman, D.I. Yogyakarta
               {isNewUser ? 'Tambah Akun Pengguna Baru' : `Edit Hak Akses: ${editingUser.username}`}
             </h4>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
                 <label className="text-[10px] text-gray-500 font-bold block mb-1">Nama Pengguna</label>
                 <input
@@ -590,6 +617,17 @@ Sleman, D.I. Yogyakarta
                   placeholder="Contoh: Budi Kasir"
                   value={editingUser.username}
                   onChange={(e) => setEditingUser(prev => prev ? { ...prev, username: e.target.value } : null)}
+                  className="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+
+              <div>
+                <label className="text-[10px] text-gray-500 font-bold block mb-1">Alamat Gmail (Opsional)</label>
+                <input
+                  type="email"
+                  placeholder="nama@gmail.com"
+                  value={editingUser.email || ''}
+                  onChange={(e) => setEditingUser(prev => prev ? { ...prev, email: e.target.value } : null)}
                   className="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>

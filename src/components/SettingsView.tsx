@@ -816,9 +816,17 @@ export default function SettingsView({
             </div>
             <div className="flex flex-wrap gap-2">
               <a
+                id="btn-settings-download-apk"
+                href="/TB_ERINA_Kasir.apk"
+                download="TB_ERINA_Kasir.apk"
+                className="px-4 py-2 bg-[#56C20A] hover:bg-[#49A808] text-slate-950 font-black rounded-xl text-xs inline-flex items-center gap-1.5"
+              >
+                <Download className="w-4 h-4" /> Unduh File APK (Android)
+              </a>
+              <a
                 href="/TB_ERINA_Aplikasi_Kasir.zip"
                 download="TB_ERINA_Aplikasi_Kasir.zip"
-                className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-xl text-xs inline-flex items-center gap-1.5"
+                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-emerald-300 font-black rounded-xl text-xs inline-flex items-center gap-1.5 border border-slate-700"
               >
                 <Download className="w-4 h-4" /> Unduh Paket ZIP
               </a>
