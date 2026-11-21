@@ -249,6 +249,7 @@ export interface StoreConfig {
   androidPrintMode?: 'system' | 'rawbt' | 'share_text';
   compactAndroidReceipt?: boolean;
   savedVehicles?: SavedFleetVehicle[];
+  userAccessConfigured?: boolean;
 }
 
 export interface SavedFleetVehicle {

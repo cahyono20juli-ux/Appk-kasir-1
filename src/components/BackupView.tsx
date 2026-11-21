@@ -101,8 +101,11 @@ export default function BackupView({
       }
     });
 
+    // Aktifkan pembatasan hak akses user otomatis karena akun & hak akses telah diatur dan dibuat
+    setConfig(prev => ({ ...prev, userAccessConfigured: true }));
+
     setEditingUser(null);
-    alert('Informasi pengguna dan hak akses berhasil disimpan!');
+    alert('Informasi pengguna dan hak akses berhasil disimpan & diaktifkan!');
   };
 
   const handleDeleteUser = (userId: string) => {
@@ -481,22 +484,42 @@ Sleman, D.I. Yogyakarta
             </div>
           </div>
 
-          <button
-            id="btn-add-new-user"
-            onClick={() => {
-              setEditingUser({
-                id: `usr_${Date.now()}`,
-                username: '',
-                role: 'kasir',
-                pin: '',
-                allowedTabs: ['cashier', 'deposit']
-              });
-              setIsNewUser(true);
-            }}
-            className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-zinc-950 font-black rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors shadow-sm"
-          >
-            <UserPlus2 className="w-4 h-4" /> Tambah Pengguna Baru
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              id="btn-toggle-user-access-mode"
+              type="button"
+              onClick={() =>
+                setConfig((prev) => ({
+                  ...prev,
+                  userAccessConfigured: !prev.userAccessConfigured,
+                }))
+              }
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                config.userAccessConfigured
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100'
+                  : 'bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              Hak Akses User: {config.userAccessConfigured ? 'Aktif' : 'Nonaktif'}
+            </button>
+
+            <button
+              id="btn-add-new-user"
+              onClick={() => {
+                setEditingUser({
+                  id: `usr_${Date.now()}`,
+                  username: '',
+                  role: 'kasir',
+                  pin: '',
+                  allowedTabs: ['cashier', 'deposit']
+                });
+                setIsNewUser(true);
+              }}
+              className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-zinc-950 font-black rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors shadow-sm"
+            >
+              <UserPlus2 className="w-4 h-4" /> Tambah Pengguna Baru
+            </button>
+          </div>
         </div>
 
         {/* Users list */}

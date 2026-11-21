@@ -2,12 +2,14 @@ export interface FriendlyAuthError {
   code: string;
   message: string;
   isCancelled: boolean;
+  suggestDirectEmail?: boolean;
 }
 
 export function formatFirebaseAuthError(error: unknown): FriendlyAuthError {
   const errObj = error as { code?: string; message?: string } | null | undefined;
   const code = errObj?.code || '';
   const rawMsg = errObj?.message || '';
+  const lowerMsg = rawMsg.toLowerCase();
 
   if (
     code === 'auth/popup-closed-by-user' ||
@@ -15,7 +17,7 @@ export function formatFirebaseAuthError(error: unknown): FriendlyAuthError {
   ) {
     return {
       code: 'auth/popup-closed-by-user',
-      message: 'Login dibatalkan, silakan coba lagi.',
+      message: 'Login pop-up Google dibatalkan, silakan coba lagi atau masuk langsung dengan alamat Gmail di bawah.',
       isCancelled: true,
     };
   }
@@ -31,10 +33,61 @@ export function formatFirebaseAuthError(error: unknown): FriendlyAuthError {
     };
   }
 
+  if (
+    code === 'auth/access-denied' ||
+    code === 'auth/unverified-oauth-app' ||
+    lowerMsg.includes('access_denied') ||
+    lowerMsg.includes('verifikasi google') ||
+    lowerMsg.includes('verification') ||
+    lowerMsg.includes('org_internal')
+  ) {
+    return {
+      code: code || 'auth/access-denied',
+      message:
+        'Pop-up Google membatasi akun ini karena proses verifikasi Google Cloud masih mode pengujian. Silakan langsung gunakan form "Masuk / Buat Akun Alamat Gmail" di bawah agar akun berbeda tetap bisa masuk penuh.',
+      isCancelled: false,
+      suggestDirectEmail: true,
+    };
+  }
+
   if (code === 'auth/popup-blocked' || rawMsg.includes('auth/popup-blocked')) {
     return {
       code: 'auth/popup-blocked',
-      message: 'Pop-up login diblokir browser. Izinkan pop-up untuk situs ini lalu coba lagi.',
+      message:
+        'Pop-up login diblokir browser. Izinkan pop-up atau gunakan login langsung dengan Alamat Gmail di bawah.',
+      isCancelled: false,
+      suggestDirectEmail: true,
+    };
+  }
+
+  if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+    return {
+      code,
+      message: 'Email atau kata sandi tidak sesuai. Periksa kembali lalu coba lagi.',
+      isCancelled: false,
+    };
+  }
+
+  if (code === 'auth/user-not-found') {
+    return {
+      code,
+      message: 'Akun email belum terdaftar. Pilih "Buat Akun Baru" untuk mendaftarkan akun ini.',
+      isCancelled: false,
+    };
+  }
+
+  if (code === 'auth/email-already-in-use') {
+    return {
+      code,
+      message: 'Alamat email ini sudah terdaftar. Silakan masuk dengan mode "Masuk Akun".',
+      isCancelled: false,
+    };
+  }
+
+  if (code === 'auth/weak-password') {
+    return {
+      code,
+      message: 'Kata sandi terlalu pendek. Gunakan minimal 6 karakter.',
       isCancelled: false,
     };
   }
@@ -42,8 +95,9 @@ export function formatFirebaseAuthError(error: unknown): FriendlyAuthError {
   if (code === 'auth/network-request-failed' || rawMsg.includes('auth/network-request-failed')) {
     return {
       code: 'auth/network-request-failed',
-      message: 'Koneksi internet terganggu saat login Google. Periksa jaringan lalu coba lagi.',
+      message: 'Koneksi internet terganggu. Anda tetap bisa masuk menggunakan form Alamat Gmail di bawah.',
       isCancelled: false,
+      suggestDirectEmail: true,
     };
   }
 
@@ -55,15 +109,16 @@ export function formatFirebaseAuthError(error: unknown): FriendlyAuthError {
     return {
       code: 'auth/unauthorized-domain',
       message: currentHost
-        ? `Domain "${currentHost}" belum terdaftar di Authorized Domains Firebase Auth. Hubungi pemilik toko untuk menambahkannya di Firebase Console.`
+        ? `Domain "${currentHost}" belum terdaftar di Authorized Domains Firebase Auth. Gunakan login langsung Alamat Gmail di bawah atau hubungi pemilik toko.`
         : 'Domain aplikasi belum terdaftar di Firebase Auth. Hubungi pemilik toko.',
       isCancelled: false,
+      suggestDirectEmail: true,
     };
   }
 
   return {
     code: code || 'auth/unknown',
-    message: rawMsg || 'Gagal login dengan akun Google. Pastikan pop-up diizinkan lalu coba lagi.',
+    message: rawMsg || 'Gagal login dengan akun Google. Silakan gunakan form Alamat Gmail di bawah.',
     isCancelled: false,
   };
 }

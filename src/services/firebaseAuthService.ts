@@ -1,7 +1,10 @@
 import {
   GoogleAuthProvider,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updateProfile,
   User,
 } from 'firebase/auth';
 import {
@@ -18,7 +21,7 @@ import {
   handleFirestoreError,
 } from '../firebase';
 import { formatFirebaseAuthError } from '../utils/authErrors';
-import { DEFAULT_OWNER_GMAIL } from '../utils/authSession';
+import { DEFAULT_OWNER_GMAIL, isValidEmailAddress } from '../utils/authSession';
 import { UserAccount } from '../types';
 
 export interface FirestoreUserProfileDoc {
@@ -29,13 +32,110 @@ export interface FirestoreUserProfileDoc {
   photoUrl?: string;
 }
 
+interface StoredDirectAccountRecord {
+  localUid: string;
+  email: string;
+  displayName: string;
+  salt: string;
+  passwordHash: string;
+  createdAt: string;
+}
+
+const DIRECT_ACCOUNTS_STORAGE_KEY = 'tberina_direct_gmail_accounts';
+
 const gmailProvider = new GoogleAuthProvider();
-gmailProvider.addScope('email');
-gmailProvider.addScope('profile');
 gmailProvider.setCustomParameters({ prompt: 'select_account' });
 
+function fallbackDigestHex(input: string): string {
+  let h1 = 0xdeadbeef ^ input.length;
+  let h2 = 0x41c6ce57 ^ input.length;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return ((h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0')).repeat(2);
+}
+
+export async function hashSecretWithSalt(password: string, salt: string): Promise<string> {
+  const input = `${salt}:${password}`;
+  try {
+    if (typeof globalThis.crypto !== 'undefined' && globalThis.crypto.subtle) {
+      const encoded = new TextEncoder().encode(input);
+      const buffer = await globalThis.crypto.subtle.digest('SHA-256', encoded);
+      return Array.from(new Uint8Array(buffer))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+  } catch {
+    // fallback cleanly on insecure non-HTTPS test environments
+  }
+  return fallbackDigestHex(input);
+}
+
+function generateSalt(): string {
+  try {
+    if (typeof globalThis.crypto !== 'undefined' && globalThis.crypto.getRandomValues) {
+      const arr = new Uint8Array(8);
+      globalThis.crypto.getRandomValues(arr);
+      return Array.from(arr)
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+  } catch {
+    // ignore
+  }
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function loadDirectAccountRegistry(): StoredDirectAccountRecord[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(DIRECT_ACCOUNTS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveDirectAccountRegistry(records: StoredDirectAccountRecord[]): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(DIRECT_ACCOUNTS_STORAGE_KEY, JSON.stringify(records));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function buildDeterministicLocalUid(email: string): string {
+  const norm = email.trim().toLowerCase();
+  return `local_${fallbackDigestHex(norm).slice(0, 18)}`;
+}
+
+async function fetchUserProfileSafely(uid: string): Promise<FirestoreUserProfileDoc | null> {
+  const profilePath = `users/${uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'users', uid));
+    if (snap.exists()) {
+      return snap.data() as FirestoreUserProfileDoc;
+    }
+    return null;
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('the client is offline')) {
+      return null;
+    }
+    handleFirestoreError(err, OperationType.GET, profilePath);
+  }
+}
+
 export async function signInWithGmailPopup(): Promise<{
+  authSource: 'firebase';
   firebaseUser: User;
+  uid: string;
   email: string;
   displayName: string;
   photoUrl?: string;
@@ -51,25 +151,12 @@ export async function signInWithGmailPopup(): Promise<{
 
     const displayName = (fbUser.displayName || email.split('@')[0] || 'Pengguna Gmail').slice(0, 100);
     const photoUrl = fbUser.photoURL ? fbUser.photoURL.slice(0, 500) : undefined;
-
-    let existingProfile: FirestoreUserProfileDoc | null = null;
-    const profilePath = `users/${fbUser.uid}`;
-    try {
-      const snap = await getDoc(doc(db, 'users', fbUser.uid));
-      if (snap.exists()) {
-        existingProfile = snap.data() as FirestoreUserProfileDoc;
-      }
-    } catch (err) {
-      // Surface permission errors via handleFirestoreError; fallback cleanly only if offline
-      if (err instanceof Error && err.message.includes('the client is offline')) {
-        existingProfile = null;
-      } else {
-        handleFirestoreError(err, OperationType.GET, profilePath);
-      }
-    }
+    const existingProfile = await fetchUserProfileSafely(fbUser.uid);
 
     return {
+      authSource: 'firebase',
       firebaseUser: fbUser,
+      uid: fbUser.uid,
       email,
       displayName,
       photoUrl,
@@ -83,11 +170,144 @@ export async function signInWithGmailPopup(): Promise<{
     const wrapped = new Error(friendly.message) as Error & {
       code?: string;
       isCancelled?: boolean;
+      suggestDirectEmail?: boolean;
     };
     wrapped.code = friendly.code;
     wrapped.isCancelled = friendly.isCancelled;
+    wrapped.suggestDirectEmail = friendly.suggestDirectEmail;
     throw wrapped;
   }
+}
+
+export async function signInOrRegisterDirectEmail(params: {
+  mode: 'login' | 'register';
+  email: string;
+  password: string;
+  displayName?: string;
+}): Promise<{
+  authSource: 'firebase' | 'local-email';
+  firebaseUser: User | null;
+  uid: string;
+  email: string;
+  displayName: string;
+  photoUrl?: string;
+  existingProfile: FirestoreUserProfileDoc | null;
+}> {
+  const cleanEmail = params.email.trim().toLowerCase();
+  if (!isValidEmailAddress(cleanEmail)) {
+    throw new Error('Masukkan alamat email Gmail yang valid (contoh: nama@gmail.com).');
+  }
+  if (!params.password || params.password.length < 6) {
+    throw new Error('Kata sandi minimal 6 karakter.');
+  }
+  const cleanName = (params.displayName?.trim() || cleanEmail.split('@')[0] || 'Pengguna').slice(0, 100);
+  const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
+
+  // 1. Attempt Firebase Email/Password auth when online
+  if (isOnline) {
+    try {
+      const cred =
+        params.mode === 'register'
+          ? await createUserWithEmailAndPassword(auth, cleanEmail, params.password)
+          : await signInWithEmailAndPassword(auth, cleanEmail, params.password);
+
+      const fbUser = cred.user;
+      if (params.mode === 'register' && cleanName && !fbUser.displayName) {
+        await updateProfile(fbUser, { displayName: cleanName }).catch(() => {});
+      }
+
+      // Cache salted credential locally too so offline login continues working seamlessly
+      const registry = loadDirectAccountRegistry();
+      const salt = generateSalt();
+      const passwordHash = await hashSecretWithSalt(params.password, salt);
+      const updatedRecord: StoredDirectAccountRecord = {
+        localUid: fbUser.uid,
+        email: cleanEmail,
+        displayName: fbUser.displayName || cleanName,
+        salt,
+        passwordHash,
+        createdAt: new Date().toISOString(),
+      };
+      const filtered = registry.filter((r) => r.email !== cleanEmail);
+      saveDirectAccountRegistry([...filtered, updatedRecord]);
+
+      const existingProfile = await fetchUserProfileSafely(fbUser.uid);
+
+      return {
+        authSource: 'firebase',
+        firebaseUser: fbUser,
+        uid: fbUser.uid,
+        email: cleanEmail,
+        displayName: fbUser.displayName || cleanName,
+        photoUrl: fbUser.photoURL || undefined,
+        existingProfile,
+      };
+    } catch (error: unknown) {
+      const code = (error as { code?: string } | null)?.code || '';
+      // If Email/Password provider isn't enabled yet in Firebase Console or network drops,
+      // gracefully proceed to Device Salted Email Registry so different users are never locked out!
+      const canFallbackToLocalRegistry =
+        code === 'auth/operation-not-allowed' ||
+        code === 'auth/network-request-failed' ||
+        code === 'auth/internal-error' ||
+        code === 'auth/unauthorized-domain';
+
+      if (!canFallbackToLocalRegistry) {
+        const friendly = formatFirebaseAuthError(error);
+        throw new Error(friendly.message);
+      }
+    }
+  }
+
+  // 2. Device Salted Credential Registry (unblocks any Gmail account when Google Verification / Firebase Email-Password is unavailable or offline)
+  const registry = loadDirectAccountRegistry();
+  const existingRecord = registry.find((r) => r.email === cleanEmail);
+
+  if (params.mode === 'register') {
+    if (existingRecord) {
+      throw new Error('Alamat email ini sudah terdaftar di perangkat. Silakan pilih "Masuk Akun".');
+    }
+    const salt = generateSalt();
+    const passwordHash = await hashSecretWithSalt(params.password, salt);
+    const localUid = buildDeterministicLocalUid(cleanEmail);
+    const newRecord: StoredDirectAccountRecord = {
+      localUid,
+      email: cleanEmail,
+      displayName: cleanName,
+      salt,
+      passwordHash,
+      createdAt: new Date().toISOString(),
+    };
+    saveDirectAccountRegistry([...registry, newRecord]);
+
+    return {
+      authSource: 'local-email',
+      firebaseUser: null,
+      uid: localUid,
+      email: cleanEmail,
+      displayName: cleanName,
+      existingProfile: null,
+    };
+  }
+
+  // mode === 'login'
+  if (!existingRecord) {
+    throw new Error('Akun email ini belum terdaftar. Klik "Buat Akun Baru" untuk langsung mendaftar.');
+  }
+
+  const candidateHash = await hashSecretWithSalt(params.password, existingRecord.salt);
+  if (candidateHash !== existingRecord.passwordHash) {
+    throw new Error('Kata sandi salah! Silakan periksa kembali kata sandi Anda.');
+  }
+
+  return {
+    authSource: 'local-email',
+    firebaseUser: null,
+    uid: existingRecord.localUid,
+    email: existingRecord.email,
+    displayName: existingRecord.displayName,
+    existingProfile: null,
+  };
 }
 
 export async function saveGmailUserProfileToFirestore(params: {
@@ -126,7 +346,7 @@ export async function saveGmailUserProfileToFirestore(params: {
     }
 
     const assignedRole: UserAccount['role'] =
-      email === DEFAULT_OWNER_GMAIL ? 'owner' : 'kasir';
+      email === DEFAULT_OWNER_GMAIL && firebaseUser.emailVerified ? 'owner' : 'kasir';
 
     const createPayload: Record<string, unknown> = {
       uid,

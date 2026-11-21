@@ -1,4 +1,5 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
 import { motion, AnimatePresence } from 'motion/react';
 import { AlertTriangle, ShieldAlert, Lock, LayoutGrid, LogOut } from 'lucide-react';
 
@@ -29,9 +30,28 @@ import {
 } from './data/initialData';
 import { applyEditedTransactionEffects } from './utils/profitAndTransactionHelpers';
 import { persistSavedVehicles } from './utils/fleetStorage';
-import { restoreAuthenticatedUser, persistAuthenticatedUser } from './utils/authSession';
-import { testConnection } from './firebase';
+import {
+  restoreAuthenticatedUser,
+  persistAuthenticatedUser,
+  restoreGmailSessionOwner,
+  persistGmailSessionOwner,
+  PersistentGmailSession,
+  isUserAccessConfigured,
+  resolveEffectiveUserAccount,
+  isTabAllowedForUser,
+  resolveGmailUserAccount,
+} from './utils/authSession';
+import { auth, testConnection } from './firebase';
 import { signOutFirebaseAuth } from './services/firebaseAuthService';
+import {
+  ALL_DATASET_KEYS,
+  DatasetKey,
+  StoreDatasetSnapshot,
+  flushPendingCloudSync,
+  getPendingDirtyKeys,
+  markDatasetsDirty,
+  pullAndReconcileCloudData,
+} from './services/cloudSyncService';
 
 // Eager Load Core Navigation, Welcome Lock Gate & Menu Utama 4x2 Grid for Instant Startup
 import Sidebar from './components/Sidebar';
@@ -172,9 +192,264 @@ export default function App() {
   const [enteredPin, setEnteredPin] = useState('');
   const [pinError, setPinError] = useState(false);
 
+  // Persistent Google Mail Sync & Offline Queue States
+  const [persistentGoogleSession, setPersistentGoogleSession] = useState<PersistentGmailSession | null>(() =>
+    restoreGmailSessionOwner()
+  );
+  const [syncState, setSyncState] = useState<'idle' | 'syncing' | 'synced' | 'pending' | 'error'>('idle');
+  const [pendingSyncCount, setPendingSyncCount] = useState<number>(() => {
+    const restored = restoreGmailSessionOwner();
+    return restored ? getPendingDirtyKeys(restored.uid).length : 0;
+  });
+
+  const isHydratingFromCloudRef = useRef(false);
+  const hasInitializedSnapshotRef = useRef(false);
+  const prevSerializedRef = useRef<Partial<Record<DatasetKey, string>>>({});
+  const isSyncingRef = useRef(false);
+  const syncDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const currentSnapshot: StoreDatasetSnapshot = {
+    materials,
+    customers,
+    transactions,
+    expenses,
+    config,
+    deposits,
+    users,
+    employees,
+    employeeRoles,
+    attendanceRecords,
+    kasbonRecords,
+    payrollRecords,
+    purchases,
+    categories,
+    zones,
+    areaRules,
+    pricingConfig,
+    quotations,
+  };
+  const snapshotRef = useRef<StoreDatasetSnapshot>(currentSnapshot);
+  snapshotRef.current = currentSnapshot;
+
+  const googleSessionRef = useRef<PersistentGmailSession | null>(persistentGoogleSession);
+  googleSessionRef.current = persistentGoogleSession;
+
+  const applyHydratedUpdates = (updates: Partial<StoreDatasetSnapshot>) => {
+    const keys = Object.keys(updates) as DatasetKey[];
+    if (keys.length === 0) return;
+
+    isHydratingFromCloudRef.current = true;
+    for (const key of keys) {
+      prevSerializedRef.current[key] = JSON.stringify(updates[key]);
+    }
+
+    if (updates.materials) setMaterials(updates.materials);
+    if (updates.customers) setCustomers(updates.customers);
+    if (updates.transactions) setTransactions(updates.transactions);
+    if (updates.expenses) setExpenses(updates.expenses);
+    if (updates.config) setConfig(updates.config);
+    if (updates.deposits) setDeposits(updates.deposits);
+    if (updates.users) setUsers(updates.users);
+    if (updates.employees) setEmployees(updates.employees);
+    if (updates.employeeRoles) setEmployeeRoles(updates.employeeRoles);
+    if (updates.attendanceRecords) setAttendanceRecords(updates.attendanceRecords);
+    if (updates.kasbonRecords) setKasbonRecords(updates.kasbonRecords);
+    if (updates.payrollRecords) setPayrollRecords(updates.payrollRecords);
+    if (updates.purchases) setPurchases(updates.purchases);
+    if (updates.categories) setCategories(updates.categories);
+    if (updates.zones) setZones(updates.zones);
+    if (updates.areaRules) setAreaRules(updates.areaRules);
+    if (updates.pricingConfig) setPricingConfig(updates.pricingConfig);
+    if (updates.quotations) setQuotations(updates.quotations);
+
+    setTimeout(() => {
+      isHydratingFromCloudRef.current = false;
+    }, 80);
+  };
+
+  const runCloudSyncCycle = async (
+    session: PersistentGmailSession | null,
+    reconcileRemoteFirst: boolean
+  ) => {
+    if (!session || isSyncingRef.current) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      const count = getPendingDirtyKeys(session.uid).length;
+      setPendingSyncCount(count);
+      setSyncState(count > 0 ? 'pending' : 'idle');
+      return;
+    }
+    if (!auth.currentUser || auth.currentUser.uid !== session.uid) {
+      return;
+    }
+
+    isSyncingRef.current = true;
+    setSyncState('syncing');
+
+    try {
+      let keysToPush: DatasetKey[] | undefined;
+
+      if (reconcileRemoteFirst) {
+        const { hydratedUpdates, missingOrNewerLocalKeys } =
+          await pullAndReconcileCloudData({
+            ownerUid: session.uid,
+            ownerEmail: session.email,
+            displayName: session.displayName,
+            localSnapshot: snapshotRef.current,
+          });
+
+        if (Object.keys(hydratedUpdates).length > 0) {
+          applyHydratedUpdates(hydratedUpdates);
+        }
+
+        if (missingOrNewerLocalKeys.length > 0) {
+          markDatasetsDirty(session.uid, missingOrNewerLocalKeys);
+          keysToPush = missingOrNewerLocalKeys;
+        }
+      }
+
+      // Allow any hydrated React state commit a brief tick before pushing remaining dirty keys
+      const flushResult = await flushPendingCloudSync({
+        ownerUid: session.uid,
+        ownerEmail: session.email,
+        displayName: session.displayName,
+        snapshot: snapshotRef.current,
+        keysOverride: keysToPush,
+      });
+
+      setPendingSyncCount(flushResult.pendingCount);
+      setSyncState(flushResult.pendingCount > 0 ? 'pending' : 'synced');
+    } catch (err) {
+      console.error('Auto cloud sync error:', err);
+      setSyncState('error');
+    } finally {
+      isSyncingRef.current = false;
+    }
+  };
+
   useEffect(() => {
     void testConnection();
   }, []);
+
+  // Permanently preserve Google Mail login session across offline/reloads unless explicitly logged out
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      const savedSession = googleSessionRef.current;
+      if (fbUser && fbUser.email) {
+        const cleanEmail = fbUser.email.trim().toLowerCase();
+        const sessionObj: PersistentGmailSession =
+          savedSession && savedSession.uid === fbUser.uid
+            ? savedSession
+            : {
+                uid: fbUser.uid,
+                email: cleanEmail,
+                displayName: fbUser.displayName || cleanEmail.split('@')[0] || 'Pengguna Google',
+                photoUrl: fbUser.photoURL || undefined,
+                loggedInAt: new Date().toISOString(),
+              };
+
+        if (!savedSession) {
+          persistGmailSessionOwner(sessionObj);
+          setPersistentGoogleSession(sessionObj);
+        }
+
+        setCurrentUser((prev) => {
+          if (prev) return prev;
+          const resolved = resolveGmailUserAccount({
+            users: snapshotRef.current.users,
+            firebaseUid: fbUser.uid,
+            email: cleanEmail,
+            displayName: sessionObj.displayName,
+            userAccessConfigured: isUserAccessConfigured(snapshotRef.current.config),
+          });
+          return resolved.user;
+        });
+
+        void runCloudSyncCycle(sessionObj, true);
+      }
+    });
+
+    const handleBackOnline = () => {
+      const activeSession = googleSessionRef.current;
+      if (activeSession) {
+        void runCloudSyncCycle(activeSession, false);
+      }
+    };
+
+    window.addEventListener('online', handleBackOnline);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('online', handleBackOnline);
+    };
+  }, []);
+
+  // Offline-first dirty change tracker & automatic debounced cloud sync
+  useEffect(() => {
+    if (!hasInitializedSnapshotRef.current) {
+      for (const key of ALL_DATASET_KEYS) {
+        prevSerializedRef.current[key] = JSON.stringify(currentSnapshot[key]);
+      }
+      hasInitializedSnapshotRef.current = true;
+      return;
+    }
+
+    if (isHydratingFromCloudRef.current) return;
+
+    const changedKeys: DatasetKey[] = [];
+    for (const key of ALL_DATASET_KEYS) {
+      const serialized = JSON.stringify(currentSnapshot[key]);
+      if (serialized !== prevSerializedRef.current[key]) {
+        prevSerializedRef.current[key] = serialized;
+        changedKeys.push(key);
+      }
+    }
+
+    if (changedKeys.length === 0) return;
+
+    const activeSession = persistentGoogleSession;
+    if (!activeSession) return;
+
+    markDatasetsDirty(activeSession.uid, changedKeys);
+    setPendingSyncCount(getPendingDirtyKeys(activeSession.uid).length);
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setSyncState('pending');
+      return;
+    }
+
+    if (syncDebounceTimerRef.current) {
+      clearTimeout(syncDebounceTimerRef.current);
+    }
+
+    syncDebounceTimerRef.current = setTimeout(() => {
+      void runCloudSyncCycle(activeSession, false);
+    }, 850);
+
+    return () => {
+      if (syncDebounceTimerRef.current) {
+        clearTimeout(syncDebounceTimerRef.current);
+      }
+    };
+  }, [
+    materials,
+    customers,
+    transactions,
+    expenses,
+    config,
+    deposits,
+    users,
+    employees,
+    employeeRoles,
+    attendanceRecords,
+    kasbonRecords,
+    payrollRecords,
+    purchases,
+    categories,
+    zones,
+    areaRules,
+    pricingConfig,
+    quotations,
+    persistentGoogleSession,
+  ]);
 
   // Synchronize States to Local Storage on Change
   useEffect(() => {
@@ -363,8 +638,15 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    if (syncDebounceTimerRef.current) {
+      clearTimeout(syncDebounceTimerRef.current);
+    }
     setCurrentUser(null);
     persistAuthenticatedUser(null);
+    setPersistentGoogleSession(null);
+    persistGmailSessionOwner(null);
+    setPendingSyncCount(0);
+    setSyncState('idle');
     void signOutFirebaseAuth();
     setActiveReceipt(null);
     setIsReceiptSettingsOpen(false);
@@ -417,15 +699,43 @@ export default function App() {
     setEnteredPin(prev => prev.slice(0, -1));
   };
 
-  // STRICT AUTH GATE: When user is NOT logged in, ONLY render the Welcome Dashboard.
-  // None of the POS modules, navigation, or features are mounted or usable.
-  if (!currentUser) {
+  const userAccessActive = isUserAccessConfigured(config);
+  const effectiveUser = resolveEffectiveUserAccount(currentUser, config);
+
+  useEffect(() => {
+    if (effectiveUser && !isTabAllowedForUser(effectiveUser, activeTab, config)) {
+      setActiveTab('home');
+    }
+  }, [effectiveUser, activeTab, config]);
+
+  // STRICT AUTH GATE: When user is NOT logged in, ONLY render the Welcome Dashboard
+  // (simple chart, greeting, and Google Mail login).
+  if (!currentUser || !effectiveUser) {
     return (
       <WelcomeDashboard
         config={config}
         users={users}
-        onRegisterUser={handleRegisterOrUpdateUser}
-        onLoginSuccess={(loggedInUser) => {
+        transactions={transactions}
+        materialsCount={materials.length}
+        onGmailLoginSuccess={({ firebaseUser, uid, email, displayName, photoUrl, resolvedUser }) => {
+          const resolvedUid = firebaseUser?.uid || uid;
+          const nextSession: PersistentGmailSession = {
+            uid: resolvedUid,
+            email,
+            displayName,
+            photoUrl,
+            loggedInAt: new Date().toISOString(),
+          };
+          persistGmailSessionOwner(nextSession);
+          setPersistentGoogleSession(nextSession);
+          handleRegisterOrUpdateUser(resolvedUser);
+          setCurrentUser(resolvedUser);
+          setActiveTab('home');
+          if (firebaseUser) {
+            void runCloudSyncCycle(nextSession, true);
+          }
+        }}
+        onPinLoginSuccess={(loggedInUser) => {
           setCurrentUser(loggedInUser);
           setActiveTab('home');
         }}
@@ -443,8 +753,8 @@ export default function App() {
         isOpen={sidebarOpen}
         setIsOpen={setSidebarOpen}
         lowStockCount={lowStockCount}
-        allowedTabs={currentUser.role === 'owner' ? undefined : currentUser.allowedTabs}
-        userRole={currentUser.role}
+        allowedTabs={effectiveUser.role === 'owner' ? undefined : effectiveUser.allowedTabs}
+        userRole={effectiveUser.role}
         onOpenReceiptSettings={() => setIsReceiptSettingsOpen(true)}
         onLogout={handleLogout}
       />
@@ -496,20 +806,34 @@ export default function App() {
 
             {/* User Profile Info & Logout on Right */}
             <div className="flex items-center gap-2 border-l border-slate-200 pl-3 md:pl-4">
-              <button
-                type="button"
-                onClick={() => setIsSwitchUserOpen(true)}
-                className="flex items-center gap-2.5 cursor-pointer hover:opacity-80 transition-opacity active:scale-95 text-left"
-                title="Ganti Akun Pengguna"
-              >
-                <div className="text-right hidden xs:block">
-                  <div className="text-xs md:text-sm font-bold text-slate-800">{currentUser.username}</div>
-                  <div className="text-[10px] text-slate-500 font-semibold uppercase tracking-wide">{currentUser.role}</div>
+              {userAccessActive ? (
+                <button
+                  type="button"
+                  onClick={() => setIsSwitchUserOpen(true)}
+                  className="flex items-center gap-2.5 cursor-pointer hover:opacity-80 transition-opacity active:scale-95 text-left"
+                  title="Ganti Akun Pengguna"
+                >
+                  <div className="text-right hidden xs:block">
+                    <div className="text-xs md:text-sm font-bold text-slate-800">{effectiveUser.username}</div>
+                    <div className="text-[10px] text-slate-500 font-semibold uppercase tracking-wide">{effectiveUser.role}</div>
+                  </div>
+                  <div className="w-9 h-9 rounded-full bg-[#0B4A8B] text-white flex items-center justify-center font-bold text-xs font-sans">
+                    {effectiveUser.username.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                  </div>
+                </button>
+              ) : (
+                <div className="flex items-center gap-2.5 text-left">
+                  <div className="text-right hidden xs:block">
+                    <div className="text-xs md:text-sm font-bold text-slate-800">{effectiveUser.username}</div>
+                    <div className="text-[10px] text-slate-500 font-medium truncate max-w-[160px]">
+                      {persistentGoogleSession?.email || effectiveUser.email || effectiveUser.role}
+                    </div>
+                  </div>
+                  <div className="w-9 h-9 rounded-full bg-[#0B4A8B] text-white flex items-center justify-center font-bold text-xs font-sans">
+                    {effectiveUser.username.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                  </div>
                 </div>
-                <div className="w-9 h-9 rounded-full bg-[#0B4A8B] text-white flex items-center justify-center font-bold text-xs font-sans">
-                  {currentUser.username.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
-                </div>
-              </button>
+              )}
 
               <button
                 id="btn-logout-header"
@@ -540,10 +864,16 @@ export default function App() {
             <div className="h-full">
               {activeTab === 'home' && (
                 <MenuGridView
-                  currentUser={currentUser}
+                  currentUser={effectiveUser}
                   config={config}
                   onSelectFeature={(tabId) => setActiveTab(tabId)}
-                  onOpenSwitchUser={() => setIsSwitchUserOpen(true)}
+                  onOpenSwitchUser={() => {
+                    if (userAccessActive) {
+                      setIsSwitchUserOpen(true);
+                    } else {
+                      setActiveTab('backup');
+                    }
+                  }}
                   onLogout={handleLogout}
                   stats={{
                     materialsCount: materials.length,
@@ -590,7 +920,7 @@ export default function App() {
                   zones={zones}
                   areaRules={areaRules}
                   pricingConfig={pricingConfig}
-                  currentUser={currentUser}
+                  currentUser={effectiveUser}
                   users={users}
                   prefillQuotation={prefillQuotation}
                   onClearPrefillQuotation={() => setPrefillQuotation(null)}
@@ -699,13 +1029,13 @@ export default function App() {
                   onReprintTransaction={handleReprint}
                   onNavigateToSheets={() => setActiveTab('sheets')}
                   onNavigateToExcelUpload={() => setActiveTab('excel_upload')}
-                  canAccessExcelUpload={currentUser.role === 'owner' || currentUser.allowedTabs?.includes('excel_upload') || currentUser.allowedTabs?.includes('bulk_upload')}
+                  canAccessExcelUpload={effectiveUser.role === 'owner' || effectiveUser.allowedTabs?.includes('excel_upload') || effectiveUser.allowedTabs?.includes('bulk_upload')}
                 />
               )}
 
               {activeTab === 'pricing_settings' && (
                 <DistancePricingView
-                  currentUser={currentUser}
+                  currentUser={effectiveUser}
                   zones={zones}
                   setZones={setZones}
                   areaRules={areaRules}
@@ -741,7 +1071,7 @@ export default function App() {
                   setCustomers={setCustomers}
                   transactions={transactions}
                   setTransactions={setTransactions}
-                  currentUser={currentUser}
+                  currentUser={effectiveUser}
                   onNavigateToReports={() => setActiveTab('reports')}
                 />
               )}
@@ -750,7 +1080,7 @@ export default function App() {
                 <SettingsView
                   config={config}
                   setConfig={setConfig}
-                  currentUser={currentUser}
+                  currentUser={effectiveUser}
                   onNavigateTab={setActiveTab}
                 />
               )}
@@ -780,8 +1110,12 @@ export default function App() {
         </main>
       </div>
 
-      {/* Offline Connectivity Indicator */}
-      <OfflineIndicator />
+      {/* Offline Connectivity & Google Mail Auto-Sync Indicator */}
+      <OfflineIndicator
+        syncState={syncState}
+        pendingCount={pendingSyncCount}
+        connectedEmail={persistentGoogleSession?.email}
+      />
 
       {/* 3. Global Print Modal (Thermal Struk & Surat Jalan) */}
       <Suspense fallback={null}>

@@ -23,10 +23,12 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid != null;
     }
 
+    function isSignedInWithEmail() {
+      return isSignedIn() && request.auth.token.email is string;
+    }
+
     function isVerifiedUser() {
-      return isSignedIn()
-        && request.auth.token.email is string
-        && request.auth.token.email_verified == true;
+      return isSignedInWithEmail() && request.auth.token.email_verified == true;
     }
 
     function isOwner(userId) {
@@ -61,6 +63,48 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidDatasetKey(key) {
+      return key is string
+        && key.size() >= 1
+        && key.size() <= 40
+        && key in [
+          'materials',
+          'customers',
+          'transactions',
+          'expenses',
+          'config',
+          'deposits',
+          'users',
+          'employees',
+          'employeeRoles',
+          'attendanceRecords',
+          'kasbonRecords',
+          'payrollRecords',
+          'purchases',
+          'categories',
+          'zones',
+          'areaRules',
+          'pricingConfig',
+          'quotations'
+        ];
+    }
+
+    function isValidStoreDataset(data) {
+      return data.keys().hasAll(['datasetKey', 'ownerUid', 'ownerEmail', 'payload', 'clientUpdatedAtMs', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['datasetKey', 'ownerUid', 'ownerEmail', 'payload', 'clientUpdatedAtMs', 'createdAt', 'updatedAt'])
+        && isValidDatasetKey(data.datasetKey)
+        && data.ownerUid is string
+        && isValidId(data.ownerUid)
+        && data.ownerEmail is string
+        && data.ownerEmail.size() >= 3
+        && data.ownerEmail.size() <= 200
+        && data.payload is map
+        && data.clientUpdatedAtMs is number
+        && data.clientUpdatedAtMs >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidAdminDoc(data) {
       return data.keys().hasAll(['uid', 'email', 'createdAt'])
         && data.keys().hasOnly(['uid', 'email', 'createdAt'])
@@ -72,7 +116,7 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
-    // Users collection (Gmail authenticated POS profiles)
+    // Users collection (Gmail & Email authenticated POS profiles)
     match /users/{userId} {
       // Pillar 6: Strict PII Isolation on Get (owner or admin only)
       allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
@@ -81,8 +125,9 @@ service cloud.firestore {
       allow list: if isSignedIn()
         && (existing().uid == request.auth.uid || isBootstrapAdmin());
 
-      // Self-registration or Admin creation (Bootstrap owner allowed 'owner'; others strictly 'kasir' on self-create)
-      allow create: if isVerifiedUser()
+      // Self-registration or Admin creation
+      // Admin privilege strictly requires verified email; self-registration restricted to 'kasir'
+      allow create: if isSignedInWithEmail()
         && isValidId(userId)
         && isValidUserProfile(incoming())
         && (userId == request.auth.uid || isAdmin())
@@ -93,7 +138,7 @@ service cloud.firestore {
         && (incoming().role == 'kasir' || isAdmin());
 
       // Pillar 4 & 5: Action-Based Update with Validation Wrapper + Immutable UID/Email/CreatedAt + Server Time
-      allow update: if isVerifiedUser()
+      allow update: if isSignedInWithEmail()
         && isValidId(userId)
         && isValidUserProfile(incoming())
         && incoming().uid == existing().uid
@@ -109,6 +154,40 @@ service cloud.firestore {
         );
 
       allow delete: if isAdmin() && isValidId(userId) && userId != request.auth.uid;
+
+      // Subcollection: Store Datasets synced permanently to the signed-in account UID
+      match /storeDatasets/{datasetKey} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(datasetKey) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (existing().ownerUid == request.auth.uid || isBootstrapAdmin());
+
+        allow create: if isSignedInWithEmail()
+          && isValidId(userId)
+          && isValidId(datasetKey)
+          && isValidStoreDataset(incoming())
+          && isOwner(userId)
+          && incoming().ownerUid == userId
+          && incoming().ownerEmail == request.auth.token.email
+          && incoming().datasetKey == datasetKey
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+
+        allow update: if isSignedInWithEmail()
+          && isValidId(userId)
+          && isValidId(datasetKey)
+          && isValidStoreDataset(incoming())
+          && isOwner(userId)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().ownerEmail == existing().ownerEmail
+          && incoming().datasetKey == existing().datasetKey
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['payload', 'clientUpdatedAtMs', 'updatedAt'])
+          && exists(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+
+        allow delete: if isSignedInWithEmail() && isValidId(userId) && isValidId(datasetKey) && (isOwner(userId) || isAdmin());
+      }
     }
 
     // Admins allowlist registry

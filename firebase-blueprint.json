@@ -48,6 +48,81 @@
       },
       "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
     },
+    "StoreDataset": {
+      "title": "Store Dataset",
+      "description": "Synchronized POS store domain dataset stored per authenticated Google Mail owner account for offline-first cross-device persistence.",
+      "type": "object",
+      "properties": {
+        "datasetKey": {
+          "type": "string",
+          "enum": [
+            "materials",
+            "customers",
+            "transactions",
+            "expenses",
+            "config",
+            "deposits",
+            "users",
+            "employees",
+            "employeeRoles",
+            "attendanceRecords",
+            "kasbonRecords",
+            "payrollRecords",
+            "purchases",
+            "categories",
+            "zones",
+            "areaRules",
+            "pricingConfig",
+            "quotations"
+          ],
+          "description": "Identifier of the synchronized POS dataset.",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this synced store dataset.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Gmail address owning this synced store dataset.",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "payload": {
+          "type": "object",
+          "description": "Structured dataset payload map ({ items: [...] } or { value: {...} })."
+        },
+        "clientUpdatedAtMs": {
+          "type": "number",
+          "description": "Client monotonic epoch timestamp (ms) used for offline-first conflict resolution."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last synchronization timestamp."
+        }
+      },
+      "required": [
+        "datasetKey",
+        "ownerUid",
+        "ownerEmail",
+        "payload",
+        "clientUpdatedAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
     "StoreAdmin": {
       "title": "Store Admin",
       "description": "Allowlist entry granting administrative privileges in Firestore rules.",
@@ -89,6 +164,10 @@
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Per-user verified Gmail profile documents isolated by userId == request.auth.uid or admin."
+    },
+    "/users/{userId}/storeDatasets/{datasetKey}": {
+      "schema": { "$ref": "#/entities/StoreDataset" },
+      "description": "Offline-first POS datasets permanently bound to the signed-in Google Mail account."
     },
     "/admins/{adminId}": {
       "schema": { "$ref": "#/entities/StoreAdmin" },
