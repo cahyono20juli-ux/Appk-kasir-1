@@ -14,6 +14,8 @@ import {
   handleFirestoreError,
 } from '../firebase';
 import { saveGmailUserProfileToFirestore } from './firebaseAuthService';
+import { persistSavedVehicles } from '../utils/fleetStorage';
+import { resolveBrandLogoUrl } from '../components/BrandLogo';
 import {
   AreaPricingRule,
   AttendanceRecord,
@@ -87,8 +89,65 @@ interface DatasetSyncState {
 type SyncMetaMap = Partial<Record<DatasetKey, DatasetSyncState>>;
 
 const SYNC_META_STORAGE_PREFIX = 'tberina_cloud_sync_meta_';
+const ACCOUNT_VAULT_STORAGE_PREFIX = 'bangunan_pos_account_vault_';
 const OBJECT_DATASET_KEYS = new Set<DatasetKey>(['config', 'pricingConfig']);
 const ensuredProfileUids = new Set<string>();
+
+export interface AccountVaultRecord {
+  ownerUid: string;
+  ownerEmail: string;
+  displayName: string;
+  updatedAt: string;
+  snapshot: StoreDatasetSnapshot;
+}
+
+export function saveAccountVaultSnapshot(params: {
+  ownerUid: string;
+  ownerEmail: string;
+  displayName: string;
+  snapshot: StoreDatasetSnapshot;
+}): boolean {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    const record: AccountVaultRecord = {
+      ownerUid: params.ownerUid,
+      ownerEmail: params.ownerEmail.trim().toLowerCase(),
+      displayName: params.displayName,
+      updatedAt: new Date().toISOString(),
+      snapshot: params.snapshot,
+    };
+    localStorage.setItem(
+      `${ACCOUNT_VAULT_STORAGE_PREFIX}${params.ownerUid}`,
+      JSON.stringify(record)
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadAccountVaultSnapshot(ownerUid: string): AccountVaultRecord | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(`${ACCOUNT_VAULT_STORAGE_PREFIX}${ownerUid}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AccountVaultRecord | null;
+    if (!parsed || !parsed.snapshot) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function prepareAllDataForSyncAccount(params: {
+  ownerUid: string;
+  ownerEmail: string;
+  displayName: string;
+  snapshot: StoreDatasetSnapshot;
+}): SyncMetaMap {
+  saveAccountVaultSnapshot(params);
+  return markDatasetsDirty(params.ownerUid, [...ALL_DATASET_KEYS]);
+}
 
 function getSyncMetaKey(ownerUid: string): string {
   return `${SYNC_META_STORAGE_PREFIX}${ownerUid}`;
@@ -188,8 +247,8 @@ export function buildFirestorePayload(
 ): Record<string, unknown> {
   if (datasetKey === 'config') {
     const cfg = { ...(rawValue as StoreConfig) };
-    // Avoid exceeding Firestore's 1MB per-document cap if user uploaded a large base64 logo
-    if (typeof cfg.logoUrl === 'string' && cfg.logoUrl.startsWith('data:') && cfg.logoUrl.length > 240000) {
+    // Preserve uploaded logos/files up to 700KB (safely below Firestore's 1MB document limit)
+    if (typeof cfg.logoUrl === 'string' && cfg.logoUrl.startsWith('data:') && cfg.logoUrl.length > 700000) {
       delete cfg.logoUrl;
     }
     return { value: sanitizeForFirestore(cfg) };
@@ -394,11 +453,15 @@ export async function pullAndReconcileCloudData(params: {
           if (key === 'config') {
             const cloudCfg = unpacked as StoreConfig;
             const localLogo = params.localSnapshot.config.logoUrl;
-            hydratedUpdates.config = {
+            const mergedCfg: StoreConfig = {
               ...params.localSnapshot.config,
               ...cloudCfg,
-              logoUrl: cloudCfg.logoUrl || localLogo,
+              logoUrl: resolveBrandLogoUrl(cloudCfg.logoUrl || localLogo),
             };
+            hydratedUpdates.config = mergedCfg;
+            if (Array.isArray(mergedCfg.savedVehicles) && mergedCfg.savedVehicles.length > 0) {
+              persistSavedVehicles(mergedCfg.savedVehicles);
+            }
           } else {
             (hydratedUpdates as Record<string, unknown>)[key] = unpacked;
           }

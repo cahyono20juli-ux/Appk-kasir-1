@@ -3,7 +3,7 @@ import {
   Employee, EmployeeRoleDef, AttendanceRecord, KasbonRecord, PayrollRecord, PurchaseOrder,
   ItemCategory, DeliveryZone, AreaPricingRule, DistancePricingConfig, Quotation
 } from '../types';
-import { TB_ERINA_LOGO_SVG } from '../components/BrandLogo';
+import { BANGUNAN_POS_LOGO_URL } from '../components/BrandLogo';
 
 export const INITIAL_MATERIALS: Material[] = [
   {
@@ -299,7 +299,7 @@ export const INITIAL_EXPENSES: Expense[] = [
     date: '2026-07-05',
     category: 'Listrik & Air',
     amount: 450000,
-    notes: 'Tagihan listrik kantor TB.ERINA Juli 2026'
+    notes: 'Tagihan listrik kantor Bangunan POS Juli 2026'
   },
   {
     id: 'exp_4',
@@ -428,19 +428,19 @@ export const INITIAL_TRANSACTIONS: Transaction[] = [
 ];
 
 export const INITIAL_CONFIG: StoreConfig = {
-  name: 'TB. ERINA',
+  name: 'Bangunan POS',
   address: 'Jl. Kaliurang Km. 12.5, Sardonoharjo, Ngaglik, Sleman, D.I. Yogyakarta',
   phone: '0812-7777-8888 / (0274) 888999',
   ownerGmail: 'cahyono20juli@gmail.com',
-  logoUrl: TB_ERINA_LOGO_SVG,
+  logoUrl: BANGUNAN_POS_LOGO_URL,
   showLogoOnReceipt: true,
   receiptPaperSize: '80mm',
   receiptSlogan: 'Material Siap Kirim Kilat',
-  receiptFooterMsg: 'Terima kasih atas kunjungan Anda di TB. ERINA. Barang yang sudah dibeli tidak dapat ditukar/dikembalikan kecuali ada perjanjian sebelumnya.',
+  receiptFooterMsg: 'Terima kasih atas kunjungan Anda di Bangunan POS. Barang yang sudah dibeli tidak dapat ditukar/dikembalikan kecuali ada perjanjian sebelumnya.',
   showCashierName: true,
   showCustomerPhone: true,
   showDeliveryInfo: true,
-  bankAccountInfo: 'BCA: 8020-888-999 a/n CAHYONO ERINA | Mandiri: 137-00-998877 a/n TB ERINA',
+  bankAccountInfo: 'BCA: 8020-888-999 a/n BANGUNAN POS | Mandiri: 137-00-998877 a/n BANGUNAN POS',
   logoSize: 'md',
   suratJalanPaperSize: '80mm',
   hidePriceOnSuratJalan: false,
@@ -466,7 +466,7 @@ export const CATEGORIES = INITIAL_CATEGORIES.map(c => c.name);
 export const INITIAL_USERS: UserAccount[] = [
   {
     id: 'usr_1',
-    username: 'Owner Erina',
+    username: 'Owner Bangunan POS',
     role: 'owner',
     pin: '1234',
     allowedTabs: ['home', 'cashier', 'quotations', 'inventory', 'purchases', 'customers', 'deposit', 'attendance', 'reports', 'expenses', 'pricing_settings', 'sheets', 'bulk_upload', 'settings', 'backup']

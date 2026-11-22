@@ -6,7 +6,7 @@ import {
   ArrowLeftRight, LayoutGrid, KeyRound, Edit3, X, FileText, LogOut
 } from 'lucide-react';
 import { StoreConfig, UserAccount } from '../types';
-import { UPLOADED_BRAND_LOGO_URL } from './BrandLogo';
+import { resolveBrandLogoUrl } from './BrandLogo';
 
 export interface MenuFeatureDefinition {
   id: string;
@@ -472,13 +472,13 @@ export default function MenuGridView({
       <div className="bg-white rounded-2xl border border-slate-200/80 px-3.5 py-2.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <img
-            src={config.logoUrl || UPLOADED_BRAND_LOGO_URL}
-            alt={config.name}
-            className="h-7 w-auto max-w-[84px] object-contain shrink-0"
+            src={resolveBrandLogoUrl(config.logoUrl)}
+            alt={config.name || 'Bangunan POS'}
+            className="h-8 w-8 object-contain rounded-lg shrink-0 bg-[#fcfcfb] border border-slate-200/70"
             referrerPolicy="no-referrer"
           />
           <div className="min-w-0 border-l border-slate-200 pl-2.5">
-            <div className="text-xs font-black text-slate-900 truncate">{config.name}</div>
+            <div className="text-xs font-black text-slate-900 truncate">{config.name || 'Bangunan POS'}</div>
             <div className="text-[10px] text-slate-500 truncate">
               {currentUser.username} · <span className="uppercase font-bold text-[#0B4A8B]">{currentUser.role}</span>
             </div>
@@ -491,7 +491,7 @@ export default function MenuGridView({
             id="btn-menu-switch-user"
             onClick={onOpenSwitchUser}
             className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
-            title="Ganti Akun Pengguna"
+            title="Kelola & Ubah Akun Sinkronisasi"
           >
             <KeyRound className="w-3.5 h-3.5 text-[#0B4A8B]" />
             <span className="hidden xs:inline">Akun</span>

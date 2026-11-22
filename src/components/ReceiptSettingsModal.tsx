@@ -20,22 +20,22 @@ interface ReceiptSettingsModalProps {
   onClose: () => void;
 }
 
-// Preset logos matching TB.ERINA brand identity
+// Preset logos matching Bangunan POS brand identity
 const LOGO_PRESETS = [
   {
-    id: 'preset_tb_erina_brand',
-    name: 'Logo Resmi TB.ERINA (Rumah E Biru-Hijau)',
-    svg: TB_ERINA_LOGO_SVG
+    id: 'preset_bangunan_pos_official',
+    name: 'Logo Resmi Bangunan POS (Palu & Nota Oranye)',
+    svg: UPLOADED_BRAND_LOGO_URL
   },
   {
-    id: 'preset_uploaded_original',
-    name: 'Logo Gambar Upload Pemilik (TB.ERINA)',
-    svg: UPLOADED_BRAND_LOGO_URL
+    id: 'preset_bangunan_pos_svg',
+    name: 'Logo Vektor Bangunan POS',
+    svg: TB_ERINA_LOGO_SVG
   },
   {
     id: 'preset_monochrome',
     name: 'Monokrom Thermal Print Ready',
-    svg: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 60" width="200" height="60"><rect width="200" height="60" rx="4" fill="none" stroke="%23000" stroke-width="3"/><rect x="12" y="12" width="36" height="36" fill="%23000"/><text x="30" y="38" font-family="Arial, sans-serif" font-size="26" font-weight="900" fill="%23fff" text-anchor="middle">E</text><text x="58" y="32" font-family="Arial, sans-serif" font-size="18" font-weight="900" fill="%23000">TB. ERINA</text><text x="58" y="46" font-family="Arial, sans-serif" font-size="8.5" font-weight="bold" fill="%23555" letter-spacing="1">MATERIAL SIAP KIRIM KILAT</text></svg>'
+    svg: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 60" width="220" height="60"><rect width="220" height="60" rx="4" fill="none" stroke="%23000" stroke-width="3"/><rect x="12" y="12" width="36" height="36" fill="%23000"/><text x="30" y="38" font-family="Arial, sans-serif" font-size="24" font-weight="900" fill="%23fff" text-anchor="middle">B</text><text x="58" y="32" font-family="Arial, sans-serif" font-size="16" font-weight="900" fill="%23000">BANGUNAN POS</text><text x="58" y="46" font-family="Arial, sans-serif" font-size="8.5" font-weight="bold" fill="%23555" letter-spacing="1">MATERIAL SIAP KIRIM KILAT</text></svg>'
   }
 ];
 
@@ -71,11 +71,11 @@ export default function ReceiptSettingsModal({ config, setConfig, onClose }: Rec
     showLogoOnReceipt: config.showLogoOnReceipt ?? true,
     receiptPaperSize: config.receiptPaperSize ?? '80mm',
     receiptSlogan: config.receiptSlogan ?? 'Pusat Bahan Bangunan Terlengkap & Terpercaya',
-    receiptFooterMsg: config.receiptFooterMsg ?? 'Terima kasih atas kunjungan Anda di TB. ERINA. Barang yang sudah dibeli tidak dapat ditukar/dikembalikan.',
+    receiptFooterMsg: config.receiptFooterMsg ?? 'Terima kasih atas kunjungan Anda di Bangunan POS. Barang yang sudah dibeli tidak dapat ditukar/dikembalikan.',
     showCashierName: config.showCashierName ?? true,
     showCustomerPhone: config.showCustomerPhone ?? true,
     showDeliveryInfo: config.showDeliveryInfo ?? true,
-    bankAccountInfo: config.bankAccountInfo ?? 'BCA: 8020-888-999 a/n CAHYONO ERINA | Mandiri: 137-00-998877 a/n TB ERINA',
+    bankAccountInfo: config.bankAccountInfo ?? 'BCA: 8020-888-999 a/n CAHYONO | Mandiri: 137-00-998877 a/n BANGUNAN POS',
     logoSize: config.logoSize ?? 'md',
     // Surat Jalan Defaults
     suratJalanPaperSize: config.suratJalanPaperSize ?? '80mm',
@@ -823,7 +823,7 @@ export default function ReceiptSettingsModal({ config, setConfig, onClose }: Rec
                           referrerPolicy="no-referrer"
                         />
                       )}
-                      <div className="font-bold text-[11px] uppercase tracking-tight text-slate-950">{formConfig.name || 'TB. ERINA'}</div>
+                      <div className="font-bold text-[11px] uppercase tracking-tight text-slate-950">{formConfig.name || 'Bangunan POS'}</div>
                       {formConfig.receiptSlogan && (
                         <div className="text-[8px] text-slate-500 italic">{formConfig.receiptSlogan}</div>
                       )}
@@ -836,7 +836,7 @@ export default function ReceiptSettingsModal({ config, setConfig, onClose }: Rec
                     <div className="text-[8px] space-y-0.5 text-slate-600">
                       <div>No: INV-20260915-088</div>
                       <div>Tgl: 15 Sep 2026 14:30</div>
-                      {formConfig.showCashierName && <div>Kasir: Admin Kasir TB.ERINA</div>}
+                      {formConfig.showCashierName && <div>Kasir: Admin {formConfig.name || 'Bangunan POS'}</div>}
                       {formConfig.showCustomerPhone && <div>Pelanggan: Bpk. Joko (0812345678)</div>}
                       <div>Metode: Tunai (Cash)</div>
                     </div>

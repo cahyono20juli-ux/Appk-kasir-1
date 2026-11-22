@@ -13,6 +13,8 @@ interface SidebarProps {
   lowStockCount: number;
   allowedTabs?: string[];
   userRole?: 'owner' | 'admin' | 'kasir';
+  storeName?: string;
+  storeLogoUrl?: string;
   onOpenReceiptSettings?: () => void;
   onLogout?: () => void;
 }
@@ -25,6 +27,8 @@ export default function Sidebar({
   lowStockCount,
   allowedTabs,
   userRole,
+  storeName = 'Bangunan POS',
+  storeLogoUrl,
   onOpenReceiptSettings,
   onLogout,
 }: SidebarProps) {
@@ -92,8 +96,9 @@ export default function Sidebar({
             variant="full"
             theme="dark"
             size="sm"
-            storeName="TB.ERINA"
+            storeName={storeName || 'Bangunan POS'}
             tagline="Material Siap Kirim Kilat"
+            customLogoUrl={storeLogoUrl}
           />
         </button>
 
@@ -137,8 +142,9 @@ export default function Sidebar({
                 variant="full"
                 theme="dark"
                 size="md"
-                storeName="TB.ERINA"
+                storeName={storeName || 'Bangunan POS'}
                 tagline="Material Siap Kirim Kilat"
+                customLogoUrl={storeLogoUrl}
               />
             </button>
 

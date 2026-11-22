@@ -12,6 +12,8 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
+          'assets/aistudio/1795269952477_b4f1edf6.png',
+          'favicon.ico',
           'icon.svg',
           'apple-touch-icon.png',
           'pwa-192x192.png',
@@ -20,10 +22,10 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'Kasir TB.ERINA',
-          short_name: 'TB.ERINA',
+          name: 'Bangunan POS',
+          short_name: 'Bangunan POS',
           description:
-            'Aplikasi Kasir POS, Inventaris Material Bangunan, dan Laporan Keuangan TB.ERINA untuk Android & Desktop.',
+            'Aplikasi Kasir POS, Inventaris Material Bangunan, dan Laporan Keuangan Bangunan POS untuk Android & Desktop.',
           theme_color: '#0f172a',
           background_color: '#0f172a',
           display: 'standalone',

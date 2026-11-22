@@ -31,19 +31,19 @@ interface SettingsViewProps {
 
 const LOGO_PRESETS = [
   {
-    id: 'preset_tb_erina_brand',
-    name: 'Logo Resmi TB.ERINA (Rumah E Biru-Hijau • Material Siap Kirim Kilat)',
-    svg: TB_ERINA_LOGO_SVG
+    id: 'preset_bangunan_pos_official',
+    name: 'Logo Resmi Bangunan POS (Palu & Nota Oranye)',
+    svg: UPLOADED_BRAND_LOGO_URL
   },
   {
-    id: 'preset_uploaded_original',
-    name: 'Logo Gambar Upload Pemilik (TB.ERINA)',
-    svg: UPLOADED_BRAND_LOGO_URL
+    id: 'preset_bangunan_pos_svg',
+    name: 'Logo Vektor Bangunan POS (Material Siap Kirim Kilat)',
+    svg: TB_ERINA_LOGO_SVG
   },
   {
     id: 'preset_monochrome',
     name: 'Monokrom Thermal Print Ready',
-    svg: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 60" width="200" height="60"><rect width="200" height="60" rx="4" fill="none" stroke="%23000" stroke-width="3"/><rect x="12" y="12" width="36" height="36" fill="%23000"/><text x="30" y="38" font-family="Arial, sans-serif" font-size="26" font-weight="900" fill="%23fff" text-anchor="middle">E</text><text x="58" y="32" font-family="Arial, sans-serif" font-size="18" font-weight="900" fill="%23000">TB. ERINA</text><text x="58" y="46" font-family="Arial, sans-serif" font-size="8.5" font-weight="bold" fill="%23555" letter-spacing="1">MATERIAL SIAP KIRIM KILAT</text></svg>'
+    svg: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 60" width="220" height="60"><rect width="220" height="60" rx="4" fill="none" stroke="%23000" stroke-width="3"/><rect x="12" y="12" width="36" height="36" fill="%23000"/><text x="30" y="38" font-family="Arial, sans-serif" font-size="24" font-weight="900" fill="%23fff" text-anchor="middle">B</text><text x="58" y="32" font-family="Arial, sans-serif" font-size="16" font-weight="900" fill="%23000">BANGUNAN POS</text><text x="58" y="46" font-family="Arial, sans-serif" font-size="8.5" font-weight="bold" fill="%23555" letter-spacing="1">MATERIAL SIAP KIRIM KILAT</text></svg>'
   }
 ];
 
@@ -114,7 +114,7 @@ export default function SettingsView({
     suratJalanNotes:
       config.suratJalanNotes ??
       'Periksa kuantitas & kondisi fisik barang sebelum armada berangkat.',
-    bankAccountInfo: config.bankAccountInfo ?? 'BCA: 8020-888-999 a/n TB ERINA',
+    bankAccountInfo: config.bankAccountInfo ?? 'BCA: 8020-888-999 a/n BANGUNAN POS',
     savedVehicles: loadSavedVehicles(config),
   }));
 
@@ -187,7 +187,7 @@ export default function SettingsView({
       notify('Mengirim contoh struk ke aplikasi RawBT Bluetooth...');
       return;
     }
-    const res = await shareDocumentText('Uji Struk TB.ERINA', text);
+    const res = await shareDocumentText('Uji Struk Bangunan POS', text);
     if (res === 'shared') notify('Contoh teks struk dibuka lewat menu Bagikan Android.');
     else if (res === 'copied') notify('Contoh teks thermal disalin ke clipboard!');
     else setErrorMsg('Tidak dapat menyalin teks pada browser ini.');

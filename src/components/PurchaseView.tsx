@@ -241,7 +241,7 @@ export default function PurchaseView({
           </div>
           <div class="card">
             <strong>INFORMASI GUDANG:</strong><br/>
-            Penerima: Admin Gudang TB.ERINA<br/>
+            Penerima: Admin Gudang ${config.name || 'Bangunan POS'}<br/>
             Catatan: ${order.notes || 'Pembelian stok material gudang.'}
           </div>
         </div>
@@ -275,7 +275,7 @@ export default function PurchaseView({
 
         <div class="signatures">
           <div>
-            <p>Diterima Oleh (Gudang TB.ERINA):</p>
+            <p>Diterima Oleh (Gudang ${config.name || 'Bangunan POS'}):</p>
             <div class="sig-box"></div>
             <p>( ................................................. )</p>
           </div>

@@ -279,7 +279,7 @@ export default function CustomerView({
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="font-sans font-black text-2xl text-slate-900 tracking-tight">Data Konsumen & Piutang</h2>
-          <p className="text-xs text-slate-500 mt-1">Kelola data pelanggan, alamat proyek, dan riwayat tagihan piutang toko TB.ERINA.</p>
+          <p className="text-xs text-slate-500 mt-1">Kelola data pelanggan, alamat proyek, dan riwayat tagihan piutang toko Bangunan POS.</p>
         </div>
         <button
           id="btn-add-customer-form"

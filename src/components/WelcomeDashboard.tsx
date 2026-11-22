@@ -261,8 +261,9 @@ export default function WelcomeDashboard({
         <BrandLogo
           variant="full"
           size="sm"
-          storeName={config.name}
+          storeName={config.name || 'Bangunan POS'}
           tagline="Material Siap Kirim Kilat"
+          customLogoUrl={config.logoUrl}
         />
         <div className="flex items-center gap-3 text-xs text-slate-500 font-medium tabular-nums">
           <span className="hidden sm:inline">{formattedDate}</span>
@@ -289,10 +290,10 @@ export default function WelcomeDashboard({
               {config.name}
             </p>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 text-balance">
-              {getTimeGreeting(now)}, Selamat Datang di ERINA POS
+              {getTimeGreeting(now)}, Selamat Datang di Bangunan POS
             </h1>
             <p className="text-sm text-slate-600 leading-relaxed max-w-xl">
-              Pantau ringkasan penjualan toko dan masuk dengan alamat Google Mail atau email akun mana pun untuk menggunakan seluruh fitur kasir secara permanen.
+              Buat akun atau masuk saat pertama kali membuka aplikasi. Seluruh transaksi, stok material, pengaturan, dan berkas di dalamnya otomatis tersinkron ke akun awal Anda.
             </p>
           </div>
 
@@ -369,10 +370,10 @@ export default function WelcomeDashboard({
               <div className="space-y-4">
                 <div className="space-y-1">
                   <h2 className="text-lg font-black text-slate-900">
-                    Masuk Akun Google Mail
+                    Akun Utama &amp; Sinkronisasi
                   </h2>
                   <p className="text-xs text-slate-600 leading-relaxed">
-                    Mendukung berbagai akun Gmail berbeda sesuai kebutuhan pengguna. Akun tetap masuk permanen sampai Anda menekan Keluar.
+                    Buat akun di awal untuk langsung menautkan seluruh data &amp; berkas aplikasi secara permanen, atau ubah akun sinkronisasi kapan saja dari dalam aplikasi.
                   </p>
                 </div>
 

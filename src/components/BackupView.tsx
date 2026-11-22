@@ -1,8 +1,14 @@
 import React, { useState, useRef } from 'react';
-import { Database, Download, Upload, Mail, CheckCircle2, AlertTriangle, RefreshCw, FileCode, Copy, ClipboardCheck, Shield, KeyRound, UserPlus2, Sliders, Printer, Image, FileSpreadsheet, ArrowRight, Archive, Smartphone, Laptop } from 'lucide-react';
+import { User } from 'firebase/auth';
+import {
+  Database, Download, Upload, Mail, CheckCircle2, AlertTriangle, RefreshCw, FileCode,
+  Copy, ClipboardCheck, Shield, KeyRound, UserPlus2, Sliders, Printer,
+  FileSpreadsheet, ArrowRight, Archive, Smartphone, Laptop, Lock, LogIn, Cloud
+} from 'lucide-react';
 import { Material, Customer, Transaction, Expense, StoreConfig, UserAccount, PurchaseOrder, DeliveryZone, AreaPricingRule, DistancePricingConfig, Quotation } from '../types';
 import { toRupiah } from './ReceiptModal';
-import { isValidEmailAddress } from '../utils/authSession';
+import { isValidEmailAddress, PersistentGmailSession } from '../utils/authSession';
+import { signInOrRegisterDirectEmail, signInWithGmailPopup } from '../services/firebaseAuthService';
 
 interface BackupViewProps {
   materials: Material[];
@@ -32,6 +38,17 @@ interface BackupViewProps {
   setUsers: React.Dispatch<React.SetStateAction<UserAccount[]>>;
   onOpenReceiptSettings?: () => void;
   onNavigateToSheets?: () => void;
+  syncSession?: PersistentGmailSession | null;
+  syncState?: 'idle' | 'syncing' | 'synced' | 'pending' | 'error';
+  pendingSyncCount?: number;
+  onSyncNow?: () => Promise<void> | void;
+  onChangeSyncAccount?: (params: {
+    firebaseUser: User | null;
+    uid: string;
+    email: string;
+    displayName: string;
+    photoUrl?: string;
+  }) => Promise<void> | void;
 }
 
 export default function BackupView({
@@ -50,12 +67,26 @@ export default function BackupView({
   users,
   setUsers,
   onOpenReceiptSettings,
-  onNavigateToSheets
+  onNavigateToSheets,
+  syncSession,
+  syncState = 'idle',
+  pendingSyncCount = 0,
+  onSyncNow,
+  onChangeSyncAccount,
 }: BackupViewProps) {
   const [copied, setCopied] = useState(false);
-  const [lastSyncTime, setLastSyncTime] = useState<string>('Belum disinkronkan hari ini');
-  const [gmailSyncStatus, setGmailSyncStatus] = useState<boolean>(false);
+  const [lastSyncTime, setLastSyncTime] = useState<string>('Otomatis saat akun aktif');
+  const [, setGmailSyncStatus] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // In-app Sync Account Change States
+  const [showChangeSyncForm, setShowChangeSyncForm] = useState(false);
+  const [syncAuthMode, setSyncAuthMode] = useState<'login' | 'register'>('register');
+  const [syncNewName, setSyncNewName] = useState('');
+  const [syncNewEmail, setSyncNewEmail] = useState('');
+  const [syncNewPassword, setSyncNewPassword] = useState('');
+  const [isChangingSync, setIsChangingSync] = useState(false);
+  const [syncSwitchFeedback, setSyncSwitchFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // User Accounts States
   const [editingUser, setEditingUser] = useState<UserAccount | null>(null);
@@ -115,11 +146,76 @@ export default function BackupView({
     }
   };
 
+  const handleChangeSyncByEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onChangeSyncAccount || isChangingSync) return;
+    setIsChangingSync(true);
+    setSyncSwitchFeedback(null);
+    try {
+      const res = await signInOrRegisterDirectEmail({
+        mode: syncAuthMode,
+        email: syncNewEmail,
+        password: syncNewPassword,
+        displayName: syncNewName,
+      });
+      await onChangeSyncAccount({
+        firebaseUser: res.firebaseUser,
+        uid: res.uid,
+        email: res.email,
+        displayName: res.displayName,
+        photoUrl: res.photoUrl,
+      });
+      setSyncSwitchFeedback({
+        type: 'success',
+        text: `Akun sinkronisasi berhasil diubah ke ${res.email}. Semua data, stok, nota, armada, logo, dan berkas aplikasi otomatis tersinkron ke akun tersebut.`,
+      });
+      setLastSyncTime(new Date().toLocaleTimeString('id-ID') + ` (${res.email})`);
+      setShowChangeSyncForm(false);
+      setSyncNewPassword('');
+    } catch (err) {
+      setSyncSwitchFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Gagal mengubah akun sinkronisasi.',
+      });
+    } finally {
+      setIsChangingSync(false);
+    }
+  };
+
+  const handleChangeSyncByPopup = async () => {
+    if (!onChangeSyncAccount || isChangingSync) return;
+    setIsChangingSync(true);
+    setSyncSwitchFeedback(null);
+    try {
+      const res = await signInWithGmailPopup();
+      await onChangeSyncAccount({
+        firebaseUser: res.firebaseUser,
+        uid: res.uid,
+        email: res.email,
+        displayName: res.existingProfile?.displayName || res.displayName,
+        photoUrl: res.photoUrl,
+      });
+      setSyncSwitchFeedback({
+        type: 'success',
+        text: `Akun Google sinkronisasi berhasil diubah ke ${res.email}. Semua data dan berkas di aplikasi otomatis tersinkron.`,
+      });
+      setLastSyncTime(new Date().toLocaleTimeString('id-ID') + ` (${res.email})`);
+      setShowChangeSyncForm(false);
+    } catch (err) {
+      setSyncSwitchFeedback({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Pop-up Google dibatalkan atau terblokir. Gunakan form Email & Kata Sandi di samping.',
+      });
+    } finally {
+      setIsChangingSync(false);
+    }
+  };
+
   // Compile the entire store database into a single object
   const compileDatabase = () => {
     return {
-      appName: "Kasir TB.ERINA",
-      version: "1.2.0",
+      appName: "Bangunan POS",
+      version: "1.3.0",
       exportDate: new Date().toISOString(),
       data: {
         materials,
@@ -144,13 +240,13 @@ export default function BackupView({
     const today = new Date().toISOString().slice(0, 10);
     
     downloadAnchor.setAttribute("href", dataStr);
-    downloadAnchor.setAttribute("download", `BACKUP_TBERINA_${today}.json`);
+    downloadAnchor.setAttribute("download", `BACKUP_BANGUNAN_POS_${today}.json`);
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
   };
 
-  // 2. Import Backup from JSON
+  // 2. Import Backup from JSON (accepts Bangunan POS & legacy Kasir TB.ERINA)
   const handleImportBackup = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -159,8 +255,10 @@ export default function BackupView({
     reader.onload = (event) => {
       try {
         const parsed = JSON.parse(event.target?.result as string);
-        if (parsed.appName !== "Kasir TB.ERINA" || !parsed.data) {
-          throw new Error("Format file backup tidak valid untuk Kasir TB.ERINA!");
+        const isValidAppName =
+          parsed.appName === "Bangunan POS" || parsed.appName === "Kasir TB.ERINA";
+        if (!isValidAppName || !parsed.data) {
+          throw new Error("Format file backup tidak valid untuk Bangunan POS!");
         }
 
         const confirmRestore = window.confirm(
@@ -169,7 +267,7 @@ export default function BackupView({
 
         if (confirmRestore) {
           onRestoreDatabase(parsed.data);
-          alert("Database berhasil dipulihkan dari file backup!");
+          alert("Database berhasil dipulihkan dari file backup dan otomatis disinkronkan ke akun aktif!");
           if (fileInputRef.current) fileInputRef.current.value = '';
         }
       } catch (err) {
@@ -188,7 +286,7 @@ export default function BackupView({
     const lowStockItems = materials.filter(m => m.stock <= m.minStock);
 
     const reportBody = `
-LAPORAN SINKRONISASI DATABASE TB.ERINA
+LAPORAN SINKRONISASI DATABASE BANGUNAN POS
 ======================================
 Tanggal Sinkronisasi : ${new Date().toLocaleString('id-ID')}
 Target Cloud Backup  : Gmail (${config.ownerGmail})
@@ -204,7 +302,7 @@ ${lowStockItems.length > 0
   : '- Semua stok aman.'}
 
 INSTRUKSI SINKRONISASI / PEMULIHAN:
-Simpan email ini di folder arsip/bintang Gmail Anda. Jika Anda ingin memulihkan data toko Anda di komputer/browser lain, salin seluruh string JSON di bawah ini dan paste pada tab "Backup Cloud -> Pulihkan Data" di aplikasi Kasir TB.ERINA.
+Simpan email ini di folder arsip/bintang Gmail Anda. Jika Anda ingin memulihkan data toko Anda di komputer/browser lain, salin seluruh string JSON di bawah ini dan paste pada tab "Backup Cloud -> Pulihkan Data" di aplikasi Bangunan POS.
 
 KODE STRING SINKRONISASI DATABASE (SALIN SELURUHNYA):
 -----------------------------------------------------------
@@ -212,7 +310,7 @@ ${serializedData}
 -----------------------------------------------------------
 
 Terima kasih,
-Sistem Integrasi POS TB.ERINA
+Sistem Integrasi Bangunan POS
 Sleman, D.I. Yogyakarta
     `;
 
@@ -230,7 +328,7 @@ Sleman, D.I. Yogyakarta
   // 4. Send Sync via Email / mailto:
   const handleSyncToGmail = () => {
     const reportBody = generateGmailBackupReport();
-    const subject = `[BACKUP-SYNC] Sinkronisasi Database TB.ERINA - ${new Date().toLocaleDateString('id-ID')}`;
+    const subject = `[BACKUP-SYNC] Sinkronisasi Database Bangunan POS - ${new Date().toLocaleDateString('id-ID')}`;
     
     // Construct mailto link
     const mailtoUrl = `mailto:${config.ownerGmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(reportBody)}`;
@@ -242,14 +340,217 @@ Sleman, D.I. Yogyakarta
     setLastSyncTime(new Date().toLocaleTimeString('id-ID') + ' (Terkirim ke Gmail)');
   };
 
+  const activeSyncEmail = syncSession?.email || config.initialSyncEmail || config.ownerGmail;
+
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
       {/* Header */}
       <div>
-        <h2 className="font-sans font-black text-2xl text-gray-900 tracking-tight">Sinkronisasi Cloud & Backup Gmail</h2>
+        <h2 className="font-sans font-black text-2xl text-gray-900 tracking-tight">Akun Sinkronisasi &amp; Backup Cloud</h2>
         <p className="text-xs text-gray-500 mt-1">
-          Simpan seluruh database kasir Anda secara aman. Karena aplikasi berbasis local-first, Anda dapat menyinkronkan data toko langsung ke akun Gmail pribadi atau Google Sheets sebagai penyimpanan awan yang gratis, andal, dan terlindungi.
+          Semua data, transaksi, inventaris, logo, dan berkas di dalam Bangunan POS otomatis tersinkron ke akun awal Anda. Anda juga dapat mengubah akun sinkronisasi langsung dari halaman ini tanpa kehilangan data.
         </p>
+      </div>
+
+      {/* Primary Sync Account Management & Change Account Inside App */}
+      <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-[#0B4A8B]/10 text-[#0B4A8B] flex items-center justify-center shrink-0">
+              <Cloud className="w-5 h-5" />
+            </div>
+            <div className="space-y-1 min-w-0">
+              <h3 className="font-sans font-black text-base text-slate-900">
+                Akun Sinkronisasi Aktif
+              </h3>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                <span className="font-mono font-bold text-slate-900">{activeSyncEmail}</span>
+                <span aria-hidden="true">·</span>
+                <span>{syncSession?.displayName || config.name || 'Bangunan POS'}</span>
+                <span aria-hidden="true">·</span>
+                <span className="font-semibold text-[#0B4A8B]">
+                  {syncState === 'syncing'
+                    ? 'Menyinkronkan...'
+                    : syncState === 'synced'
+                    ? 'Tersinkron Otomatis'
+                    : pendingSyncCount > 0
+                    ? `${pendingSyncCount} berkas menunggu jaringan`
+                    : 'Siap & Terhubung'}
+                </span>
+              </div>
+              {config.initialSyncEmail && (
+                <p className="text-[11px] text-slate-500">
+                  Akun awal terdaftar: <span className="font-mono font-semibold text-slate-700">{config.initialSyncEmail}</span> — seluruh berkas &amp; dataset toko otomatis ditautkan.
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onSyncNow && (
+              <button
+                id="btn-backup-sync-now"
+                type="button"
+                disabled={syncState === 'syncing'}
+                onClick={() => void onSyncNow()}
+                className="px-4 py-2 bg-[#0B4A8B] hover:bg-[#093B6E] disabled:opacity-60 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${syncState === 'syncing' ? 'animate-spin' : ''}`} />
+                <span>Sinkronkan Sekarang</span>
+              </button>
+            )}
+            {onChangeSyncAccount && (
+              <button
+                id="btn-open-change-sync-account"
+                type="button"
+                onClick={() => {
+                  setShowChangeSyncForm((v) => !v);
+                  setSyncSwitchFeedback(null);
+                }}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-xs border border-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <KeyRound className="w-3.5 h-3.5 text-[#0B4A8B]" />
+                <span>{showChangeSyncForm ? 'Tutup Form Ubah Akun' : 'Ubah Akun Sinkronisasi'}</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {syncSwitchFeedback && (
+          <div
+            id="sync-switch-feedback"
+            className={`px-4 py-3 rounded-xl border text-xs font-bold flex items-start gap-2 ${
+              syncSwitchFeedback.type === 'success'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-red-50 border-red-200 text-red-700'
+            }`}
+          >
+            {syncSwitchFeedback.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            )}
+            <span>{syncSwitchFeedback.text}</span>
+          </div>
+        )}
+
+        {showChangeSyncForm && onChangeSyncAccount && (
+          <div className="pt-4 border-t border-slate-200/80 grid grid-cols-1 md:grid-cols-12 gap-5">
+            <form onSubmit={handleChangeSyncByEmail} className="md:col-span-7 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black text-slate-800">
+                  Ubah / Buat Akun Sinkronisasi Baru
+                </span>
+                <div className="grid grid-cols-2 gap-1 p-0.5 bg-slate-100 rounded-lg border border-slate-200/70">
+                  <button
+                    type="button"
+                    onClick={() => setSyncAuthMode('register')}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
+                      syncAuthMode === 'register' ? 'bg-white text-[#0B4A8B] shadow-xs' : 'text-slate-600'
+                    }`}
+                  >
+                    Buat Akun Baru
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSyncAuthMode('login')}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
+                      syncAuthMode === 'login' ? 'bg-white text-[#0B4A8B] shadow-xs' : 'text-slate-600'
+                    }`}
+                  >
+                    Masuk Akun Lain
+                  </button>
+                </div>
+              </div>
+
+              {syncAuthMode === 'register' && (
+                <div>
+                  <label className="text-[11px] font-bold text-slate-600 block mb-1">
+                    Nama Akun / Toko
+                  </label>
+                  <input
+                    id="backup-sync-new-name"
+                    type="text"
+                    value={syncNewName}
+                    onChange={(e) => setSyncNewName(e.target.value)}
+                    placeholder="Contoh: Bangunan POS Cabang 1"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B4A8B]"
+                  />
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-bold text-slate-600 block mb-1">
+                    Email Gmail Tujuan Sinkron
+                  </label>
+                  <input
+                    id="backup-sync-new-email"
+                    type="email"
+                    required
+                    value={syncNewEmail}
+                    onChange={(e) => setSyncNewEmail(e.target.value)}
+                    placeholder="akunbaru@gmail.com"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B4A8B]"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-slate-600 block mb-1">
+                    Kata Sandi (Min. 6 Karakter)
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      id="backup-sync-new-password"
+                      type="password"
+                      required
+                      minLength={6}
+                      value={syncNewPassword}
+                      onChange={(e) => setSyncNewPassword(e.target.value)}
+                      placeholder="Minimal 6 karakter"
+                      className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B4A8B]"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <button
+                id="btn-submit-change-sync-email"
+                type="submit"
+                disabled={isChangingSync}
+                className="w-full py-2.5 px-4 rounded-xl bg-[#0B4A8B] hover:bg-[#093B6E] disabled:opacity-60 text-white font-black text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                {syncAuthMode === 'register' ? <UserPlus2 className="w-4 h-4" /> : <LogIn className="w-4 h-4" />}
+                <span>
+                  {isChangingSync
+                    ? 'Memindahkan Sinkronisasi...'
+                    : syncAuthMode === 'register'
+                    ? 'Buat Akun Baru & Sinkronkan Semua Data'
+                    : 'Ganti & Sinkronkan ke Akun Ini'}
+                </span>
+              </button>
+            </form>
+
+            <div className="md:col-span-5 flex flex-col justify-between p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
+              <div className="space-y-1">
+                <div className="text-xs font-black text-slate-900">Atau Hubungkan via Pop-up Google</div>
+                <p className="text-[11px] text-slate-600 leading-relaxed">
+                  Seluruh 18 dataset toko, riwayat nota, daftar armada surat jalan, logo, serta berkas aplikasi akan otomatis ditransfer &amp; disinkronkan ke akun pilihan Anda.
+                </p>
+              </div>
+              <button
+                id="btn-change-sync-popup"
+                type="button"
+                disabled={isChangingSync}
+                onClick={handleChangeSyncByPopup}
+                className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 disabled:opacity-60 border border-slate-300 text-slate-800 font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <Mail className="w-4 h-4 text-[#0B4A8B]" />
+                <span>Pilih Akun Google (Pop-up)</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Google Sheets Spotlight Card */}
@@ -291,7 +592,7 @@ Sleman, D.I. Yogyakarta
                 </span>
               </div>
               <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-                Unduh seluruh aplikasi kasir TB.ERINA dalam 1 file ZIP tunggal. Berisi source code lengkap, file web siap jalankan (<code className="text-emerald-300 font-mono">dist/</code>), proyek Android Capacitor (<code className="text-emerald-300 font-mono">android/</code>), dan panduan lengkap.
+                Unduh seluruh aplikasi kasir Bangunan POS dalam 1 file ZIP tunggal. Berisi source code lengkap, file web siap jalankan (<code className="text-emerald-300 font-mono">dist/</code>), proyek Android Capacitor (<code className="text-emerald-300 font-mono">android/</code>), dan panduan lengkap.
               </p>
             </div>
           </div>
@@ -380,7 +681,7 @@ Sleman, D.I. Yogyakarta
                 onChange={(e) => setConfig(prev => ({ ...prev, ownerGmail: e.target.value }))}
                 className="w-full px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
               />
-              <span className="text-[9px] text-gray-400 mt-1 block">* Menggunakan akun utama pemilik TB.ERINA.</span>
+              <span className="text-[9px] text-gray-400 mt-1 block">* Menggunakan akun utama pemilik Bangunan POS.</span>
             </div>
 
             {/* Status bar */}
@@ -480,7 +781,7 @@ Sleman, D.I. Yogyakarta
             </div>
             <div>
               <h3 className="font-sans font-bold text-sm text-gray-900">Manajemen Pengguna & Otorisasi Akses</h3>
-              <span className="text-[10px] text-gray-400 font-semibold block uppercase">Keamanan Otorisasi POS TB.ERINA</span>
+              <span className="text-[10px] text-gray-400 font-semibold block uppercase">Keamanan Otorisasi Bangunan POS</span>
             </div>
           </div>
 

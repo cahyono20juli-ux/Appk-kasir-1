@@ -180,19 +180,19 @@ export default function ExcelUploadView({
 
     // Add Instructions sheet
     const instructions = [
-      { "PANDUAN PENGISIAN TEMPLATE EXCEL KASIR TB.ERINA": "" },
-      { "PANDUAN PENGISIAN TEMPLATE EXCEL KASIR TB.ERINA": "1. Baris yang memiliki 'No Faktur' yang SAMA akan digabungkan menjadi 1 nota transaksi penjualan." },
-      { "PANDUAN PENGISIAN TEMPLATE EXCEL KASIR TB.ERINA": "2. Kode Barang atau Nama Barang akan dicocokkan otomatis dengan master inventaris TB.ERINA." },
-      { "PANDUAN PENGISIAN TEMPLATE EXCEL KASIR TB.ERINA": "3. Jika stok barang terdaftar, stok gudang akan otomatis dipotong sesuai Qty yang diunggah." },
-      { "PANDUAN PENGISIAN TEMPLATE EXCEL KASIR TB.ERINA": "4. Metode bayar yang didukung: Cash, Transfer, atau Piutang." },
-      { "PANDUAN PENGISIAN TEMPLATE EXCEL KASIR TB.ERINA": "5. Jika metode bayar 'Piutang', sisa belum bayar (Total - Nominal Dibayar) otomatis ditambahkan ke saldo hutang konsumen." },
-      { "PANDUAN PENGISIAN TEMPLATE EXCEL KASIR TB.ERINA": "6. Simpan file dalam format .xlsx atau .xls atau .csv sebelum diunggah." }
+      { "PANDUAN PENGISIAN TEMPLATE EXCEL BANGUNAN POS": "" },
+      { "PANDUAN PENGISIAN TEMPLATE EXCEL BANGUNAN POS": "1. Baris yang memiliki 'No Faktur' yang SAMA akan digabungkan menjadi 1 nota transaksi penjualan." },
+      { "PANDUAN PENGISIAN TEMPLATE EXCEL BANGUNAN POS": "2. Kode Barang atau Nama Barang akan dicocokkan otomatis dengan master inventaris Bangunan POS." },
+      { "PANDUAN PENGISIAN TEMPLATE EXCEL BANGUNAN POS": "3. Jika stok barang terdaftar, stok gudang akan otomatis dipotong sesuai Qty yang diunggah." },
+      { "PANDUAN PENGISIAN TEMPLATE EXCEL BANGUNAN POS": "4. Metode bayar yang didukung: Cash, Transfer, atau Piutang." },
+      { "PANDUAN PENGISIAN TEMPLATE EXCEL BANGUNAN POS": "5. Jika metode bayar 'Piutang', sisa belum bayar (Total - Nominal Dibayar) otomatis ditambahkan ke saldo hutang konsumen." },
+      { "PANDUAN PENGISIAN TEMPLATE EXCEL BANGUNAN POS": "6. Simpan file dalam format .xlsx atau .xls atau .csv sebelum diunggah." }
     ];
     const wsGuide = XLSX.utils.json_to_sheet(instructions);
     wsGuide['!cols'] = [{ wch: 90 }];
     XLSX.utils.book_append_sheet(wb, wsGuide, "Petunjuk Pengisian");
 
-    XLSX.writeFile(wb, "Template_Upload_Transaksi_TB_ERINA.xlsx");
+    XLSX.writeFile(wb, "Template_Upload_Transaksi_Bangunan_POS.xlsx");
   };
 
   // Helper to normalize keys from messy excel headers
@@ -419,7 +419,7 @@ export default function ExcelUploadView({
     }
 
     const confirmExecute = window.confirm(
-      `Apakah Anda yakin ingin mengimpor ${previewTransactions.length} nota transaksi penjualan ke dalam pembukuan TB.ERINA?\n\n` +
+      `Apakah Anda yakin ingin mengimpor ${previewTransactions.length} nota transaksi penjualan ke dalam pembukuan Bangunan POS?\n\n` +
       `Total Omset: ${toRupiah(previewTransactions.reduce((s, t) => s + t.totalRevenue, 0))}\n` +
       `Opsi: ${deductStock ? 'Potong stok gudang' : 'Tanpa potong stok'} & ${autoAddCustomer ? 'Tambah konsumen otomatis' : 'Lewati'}.`
     );
@@ -526,7 +526,7 @@ export default function ExcelUploadView({
               <ShieldAlert className="w-4 h-4 text-amber-500" /> Cara Membuka Akses:
             </div>
             <p className="text-slate-600 text-[11px] leading-relaxed">
-              Silakan minta <strong>Owner Toko TB.ERINA</strong> untuk mengaktifkan izin <em>"Upload Masal Excel"</em> pada pengaturan akun Anda di menu <strong>Backup Cloud & Otorisasi Pengguna</strong>.
+              Silakan minta <strong>Owner Bangunan POS</strong> untuk mengaktifkan izin <em>"Upload Masal Excel"</em> pada pengaturan akun Anda di menu <strong>Backup Cloud & Otorisasi Pengguna</strong>.
             </p>
           </div>
         </div>
@@ -547,14 +547,14 @@ export default function ExcelUploadView({
             <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-500/10 text-emerald-700 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
               Otorisasi Aktif: {currentUser.role.toUpperCase()}
             </span>
-            <span className="text-xs text-slate-400 font-mono">• TB.ERINA POS</span>
+            <span className="text-xs text-slate-400 font-mono">• BANGUNAN POS</span>
           </div>
           <h2 className="font-sans font-black text-2xl text-slate-900 tracking-tight mt-1 flex items-center gap-2">
             <FileSpreadsheet className="w-6 h-6 text-emerald-600" />
             Upload Masal Transaksi Penjualan (Excel)
           </h2>
           <p className="text-xs text-slate-500 mt-1 max-w-2xl leading-relaxed">
-            Impor ratusan transaksi penjualan, proyek konstruksi, atau rekap nota fisik sekaligus ke dalam buku kas TB.ERINA menggunakan file spreadsheet Excel (.xlsx, .xls) atau CSV.
+            Impor ratusan transaksi penjualan, proyek konstruksi, atau rekap nota fisik sekaligus ke dalam buku kas Bangunan POS menggunakan file spreadsheet Excel (.xlsx, .xls) atau CSV.
           </p>
         </div>
 

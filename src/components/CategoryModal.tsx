@@ -145,7 +145,7 @@ export default function CategoryModal({
             </div>
             <div>
               <h3 className="font-sans font-black text-base text-white">Kelola Kelompok / Jenis Barang</h3>
-              <p className="text-[11px] text-slate-400">Klasifikasi & Kategori Material Bangunan TB.ERINA</p>
+              <p className="text-[11px] text-slate-400">Klasifikasi &amp; Kategori Material Bangunan POS</p>
             </div>
           </div>
 

@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.tberina.kasir',
-  appName: 'TB Erina Kasir',
+  appName: 'Bangunan POS',
   webDir: 'dist'
 };
 

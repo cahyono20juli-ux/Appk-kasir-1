@@ -250,6 +250,8 @@ export interface StoreConfig {
   compactAndroidReceipt?: boolean;
   savedVehicles?: SavedFleetVehicle[];
   userAccessConfigured?: boolean;
+  initialSyncEmail?: string;
+  initialSyncUid?: string;
 }
 
 export interface SavedFleetVehicle {

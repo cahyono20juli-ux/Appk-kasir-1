@@ -458,7 +458,7 @@ export function printSuratJalanThermal(
         <tr>
           <td colspan="2" style="padding-top: 2.5mm;">
             <div>Petugas Pengawas Muat (Checker),</div>
-            <div class="sign-line">Admin TB.ERINA</div>
+            <div class="sign-line">Admin ${config.name || 'Bangunan POS'}</div>
           </td>
         </tr>
       </table>
@@ -476,7 +476,7 @@ export function printSuratJalanThermal(
       <div class="divider"></div>
       <div class="text-center" style="font-size: ${is58 ? '7.5px' : '8.5px'}; color: #444; margin-top: 1.5mm;">
         *** Terima Kasih atas Kepercayaan Anda ***<br />
-        TB. ERINA - Cepat, Kuat, & Terpercaya
+        ${config.name || 'Bangunan POS'} - Cepat, Kuat, & Terpercaya
       </div>
     </body>
     </html>
@@ -770,7 +770,7 @@ export function printSuratJalanA4(
         </div>
         <div class="signature-box">
           <span class="bold">Hormat Kami,</span>
-          <span style="font-size:10px; color:#64748b;">Admin Toko TB.ERINA</span>
+          <span style="font-size:10px; color:#64748b;">Admin ${config.name || 'Bangunan POS'}</span>
           <span class="bold">................................</span>
         </div>
       </div>
@@ -861,7 +861,7 @@ export function printReceiptThermal(
       
       <div>No: ${transaction.invoiceNumber}</div>
       <div>Tgl: ${dateFormatted}</div>
-      ${config.showCashierName !== false ? '<div>Kasir: Admin TB.ERINA</div>' : ''}
+      ${config.showCashierName !== false ? `<div>Kasir: Admin ${config.name || 'Bangunan POS'}</div>` : ''}
       <div>Pelanggan: ${transaction.customerName}</div>
       ${config.showCustomerPhone !== false && transaction.customerPhone ? `<div>Telp: ${transaction.customerPhone}</div>` : ''}
       ${transaction.isDelivered ? `

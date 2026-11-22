@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, lazy, Suspense } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged, User } from 'firebase/auth';
 import { motion, AnimatePresence } from 'motion/react';
 import { AlertTriangle, ShieldAlert, Lock, LayoutGrid, LogOut } from 'lucide-react';
 
@@ -40,6 +40,7 @@ import {
   resolveEffectiveUserAccount,
   isTabAllowedForUser,
   resolveGmailUserAccount,
+  DEFAULT_OWNER_GMAIL,
 } from './utils/authSession';
 import { auth, testConnection } from './firebase';
 import { signOutFirebaseAuth } from './services/firebaseAuthService';
@@ -49,8 +50,11 @@ import {
   StoreDatasetSnapshot,
   flushPendingCloudSync,
   getPendingDirtyKeys,
+  loadAccountVaultSnapshot,
   markDatasetsDirty,
+  prepareAllDataForSyncAccount,
   pullAndReconcileCloudData,
+  saveAccountVaultSnapshot,
 } from './services/cloudSyncService';
 
 // Eager Load Core Navigation, Welcome Lock Gate & Menu Utama 4x2 Grid for Instant Startup
@@ -58,7 +62,7 @@ import Sidebar from './components/Sidebar';
 import MenuGridView from './components/MenuGridView';
 import WelcomeDashboard from './components/WelcomeDashboard';
 import CashierView from './components/CashierView';
-import { BrandLogo } from './components/BrandLogo';
+import { BrandLogo, BANGUNAN_POS_LOGO_URL, isLegacyLogoUrl } from './components/BrandLogo';
 import { OfflineIndicator } from './components/OfflineIndicator';
 
 // Lazy Load Secondary Modules to keep initial mobile load super fast
@@ -102,7 +106,20 @@ export default function App() {
 
   const [config, setConfig] = useState<StoreConfig>(() => {
     const saved = localStorage.getItem('tberina_config');
-    return saved ? JSON.parse(saved) : INITIAL_CONFIG;
+    if (!saved) return INITIAL_CONFIG;
+    try {
+      const parsed = JSON.parse(saved) as StoreConfig;
+      const isLegacyName =
+        !parsed.name || parsed.name === 'TB. ERINA' || parsed.name === 'TB.ERINA';
+      return {
+        ...INITIAL_CONFIG,
+        ...parsed,
+        name: isLegacyName ? 'Bangunan POS' : parsed.name,
+        logoUrl: isLegacyLogoUrl(parsed.logoUrl) ? BANGUNAN_POS_LOGO_URL : parsed.logoUrl,
+      };
+    } catch {
+      return INITIAL_CONFIG;
+    }
   });
 
   const [deposits, setDeposits] = useState<Deposit[]>(() => {
@@ -278,6 +295,17 @@ export default function App() {
       setSyncState(count > 0 ? 'pending' : 'idle');
       return;
     }
+    if (session.uid.startsWith('local_')) {
+      saveAccountVaultSnapshot({
+        ownerUid: session.uid,
+        ownerEmail: session.email,
+        displayName: session.displayName,
+        snapshot: snapshotRef.current,
+      });
+      setPendingSyncCount(0);
+      setSyncState('synced');
+      return;
+    }
     if (!auth.currentUser || auth.currentUser.uid !== session.uid) {
       return;
     }
@@ -408,6 +436,12 @@ export default function App() {
     const activeSession = persistentGoogleSession;
     if (!activeSession) return;
 
+    saveAccountVaultSnapshot({
+      ownerUid: activeSession.uid,
+      ownerEmail: activeSession.email,
+      displayName: activeSession.displayName,
+      snapshot: currentSnapshot,
+    });
     markDatasetsDirty(activeSession.uid, changedKeys);
     setPendingSyncCount(getPendingDirtyKeys(activeSession.uid).length);
 
@@ -708,8 +742,99 @@ export default function App() {
     }
   }, [effectiveUser, activeTab, config]);
 
+  const handleBindAndSyncAccount = async (params: {
+    firebaseUser: User | null;
+    uid: string;
+    email: string;
+    displayName: string;
+    photoUrl?: string;
+    resolvedUser?: UserAccount;
+    isAccountChangeInApp?: boolean;
+  }) => {
+    const resolvedUid = params.firebaseUser?.uid || params.uid;
+    const cleanEmail = params.email.trim().toLowerCase();
+    const nextSession: PersistentGmailSession = {
+      uid: resolvedUid,
+      email: cleanEmail,
+      displayName: params.displayName,
+      photoUrl: params.photoUrl,
+      loggedInAt: new Date().toISOString(),
+    };
+
+    const nextConfig: StoreConfig = {
+      ...snapshotRef.current.config,
+      ownerGmail:
+        params.isAccountChangeInApp ||
+        !snapshotRef.current.config.ownerGmail ||
+        snapshotRef.current.config.ownerGmail === DEFAULT_OWNER_GMAIL ||
+        !snapshotRef.current.config.initialSyncEmail
+          ? cleanEmail
+          : snapshotRef.current.config.ownerGmail,
+      initialSyncEmail:
+        params.isAccountChangeInApp || !snapshotRef.current.config.initialSyncEmail
+          ? cleanEmail
+          : snapshotRef.current.config.initialSyncEmail,
+      initialSyncUid:
+        params.isAccountChangeInApp || !snapshotRef.current.config.initialSyncUid
+          ? resolvedUid
+          : snapshotRef.current.config.initialSyncUid,
+    };
+
+    const updatedSnapshot: StoreDatasetSnapshot = {
+      ...snapshotRef.current,
+      config: nextConfig,
+    };
+    snapshotRef.current = updatedSnapshot;
+
+    const hadExistingVault = Boolean(loadAccountVaultSnapshot(resolvedUid));
+    persistGmailSessionOwner(nextSession);
+    setPersistentGoogleSession(nextSession);
+    setConfig(nextConfig);
+
+    if (params.resolvedUser) {
+      handleRegisterOrUpdateUser(params.resolvedUser);
+      setCurrentUser(params.resolvedUser);
+    } else if (currentUser) {
+      const updatedCurrentUser: UserAccount = {
+        ...currentUser,
+        email: cleanEmail,
+        firebaseUid: resolvedUid,
+        authProvider: 'gmail',
+      };
+      handleRegisterOrUpdateUser(updatedCurrentUser);
+      setCurrentUser(updatedCurrentUser);
+    }
+
+    // Otomatis simpan & tandai semua dataset + berkas di dalam aplikasi agar tersinkron ke akun tersebut
+    if (params.isAccountChangeInApp || !hadExistingVault) {
+      prepareAllDataForSyncAccount({
+        ownerUid: resolvedUid,
+        ownerEmail: cleanEmail,
+        displayName: params.displayName,
+        snapshot: updatedSnapshot,
+      });
+    } else {
+      saveAccountVaultSnapshot({
+        ownerUid: resolvedUid,
+        ownerEmail: cleanEmail,
+        displayName: params.displayName,
+        snapshot: updatedSnapshot,
+      });
+    }
+
+    const pendingCount = getPendingDirtyKeys(resolvedUid).length;
+    setPendingSyncCount(pendingCount);
+
+    if (params.firebaseUser) {
+      await runCloudSyncCycle(nextSession, !params.isAccountChangeInApp);
+    } else {
+      setPendingSyncCount(0);
+      setSyncState('synced');
+    }
+  };
+
   // STRICT AUTH GATE: When user is NOT logged in, ONLY render the Welcome Dashboard
-  // (simple chart, greeting, and Google Mail login).
+  // (simple chart, greeting, and initial account creation / login).
   if (!currentUser || !effectiveUser) {
     return (
       <WelcomeDashboard
@@ -718,22 +843,16 @@ export default function App() {
         transactions={transactions}
         materialsCount={materials.length}
         onGmailLoginSuccess={({ firebaseUser, uid, email, displayName, photoUrl, resolvedUser }) => {
-          const resolvedUid = firebaseUser?.uid || uid;
-          const nextSession: PersistentGmailSession = {
-            uid: resolvedUid,
+          setActiveTab('home');
+          void handleBindAndSyncAccount({
+            firebaseUser,
+            uid,
             email,
             displayName,
             photoUrl,
-            loggedInAt: new Date().toISOString(),
-          };
-          persistGmailSessionOwner(nextSession);
-          setPersistentGoogleSession(nextSession);
-          handleRegisterOrUpdateUser(resolvedUser);
-          setCurrentUser(resolvedUser);
-          setActiveTab('home');
-          if (firebaseUser) {
-            void runCloudSyncCycle(nextSession, true);
-          }
+            resolvedUser,
+            isAccountChangeInApp: false,
+          });
         }}
         onPinLoginSuccess={(loggedInUser) => {
           setCurrentUser(loggedInUser);
@@ -755,6 +874,8 @@ export default function App() {
         lowStockCount={lowStockCount}
         allowedTabs={effectiveUser.role === 'owner' ? undefined : effectiveUser.allowedTabs}
         userRole={effectiveUser.role}
+        storeName={config.name}
+        storeLogoUrl={config.logoUrl}
         onOpenReceiptSettings={() => setIsReceiptSettingsOpen(true)}
         onLogout={handleLogout}
       />
@@ -780,8 +901,9 @@ export default function App() {
                 <BrandLogo
                   variant="full"
                   size="sm"
-                  storeName={config.name}
+                  storeName={config.name || 'Bangunan POS'}
                   tagline="Material Siap Kirim Kilat"
+                  customLogoUrl={config.logoUrl}
                 />
               </div>
             )}
@@ -1103,6 +1225,30 @@ export default function App() {
                   setUsers={setUsers}
                   onOpenReceiptSettings={() => setIsReceiptSettingsOpen(true)}
                   onNavigateToSheets={() => setActiveTab('sheets')}
+                  syncSession={persistentGoogleSession}
+                  syncState={syncState}
+                  pendingSyncCount={pendingSyncCount}
+                  onSyncNow={async () => {
+                    if (!persistentGoogleSession) return;
+                    prepareAllDataForSyncAccount({
+                      ownerUid: persistentGoogleSession.uid,
+                      ownerEmail: persistentGoogleSession.email,
+                      displayName: persistentGoogleSession.displayName,
+                      snapshot: snapshotRef.current,
+                    });
+                    setPendingSyncCount(getPendingDirtyKeys(persistentGoogleSession.uid).length);
+                    if (auth.currentUser && auth.currentUser.uid === persistentGoogleSession.uid) {
+                      await runCloudSyncCycle(persistentGoogleSession, false);
+                    } else {
+                      setSyncState('synced');
+                    }
+                  }}
+                  onChangeSyncAccount={async (params) => {
+                    await handleBindAndSyncAccount({
+                      ...params,
+                      isAccountChangeInApp: true,
+                    });
+                  }}
                 />
               )}
             </div>
@@ -1159,8 +1305,9 @@ export default function App() {
                 <BrandLogo
                   variant="full"
                   size="md"
-                  storeName={config.name}
+                  storeName={config.name || 'Bangunan POS'}
                   tagline="Material Siap Kirim Kilat"
+                  customLogoUrl={config.logoUrl}
                 />
                 <h3 className="font-sans font-black text-base text-slate-900 pt-1">Masuk / Ganti Akun Pengguna</h3>
                 <p className="text-xs text-slate-500">Pilih pengguna untuk masuk ke Menu Grid 4×2</p>

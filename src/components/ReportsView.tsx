@@ -15,6 +15,8 @@ import { INITIAL_DELIVERY_ZONES } from '../data/initialData';
 import { aggregateZoneSalesReport } from '../utils/pricingEngine';
 import { calculateDetailedProfitMetrics } from '../utils/profitAndTransactionHelpers';
 import { toRupiah, printSuratJalanThermal, triggerHtmlPrint } from '../utils/printHelpers';
+import { buildWeeklySalesTrend } from '../utils/weeklySalesTrend';
+import { WeeklyChartMode, WeeklySalesTrendCard } from './WeeklySalesTrendCard';
 
 interface ReportsViewProps {
   transactions: Transaction[];
@@ -75,8 +77,10 @@ export default function ReportsView({
   const [editError, setEditError] = useState<string | null>(null);
   const [ledgerNotice, setLedgerNotice] = useState<string | null>(null);
 
-  // Penjualan Mode: Harian, Bulanan, Tahunan
-  const [salesPeriod, setSalesPeriod] = useState<'harian' | 'bulanan' | 'tahunan'>('harian');
+  // Penjualan Mode: Harian, Mingguan, Bulanan, Tahunan
+  const [salesPeriod, setSalesPeriod] = useState<'harian' | 'mingguan' | 'bulanan' | 'tahunan'>('harian');
+  const [weeklyRangeCount, setWeeklyRangeCount] = useState<number>(8);
+  const [weeklyChartMode, setWeeklyChartMode] = useState<WeeklyChartMode>('area');
 
   // Specific filters
   const [selectedYear, setSelectedYear] = useState<string>(() => String(new Date().getFullYear()));
@@ -134,6 +138,19 @@ export default function ReportsView({
       txList = txList.filter(t => new Date(t.date).getFullYear().toString() === selectedYear);
       expList = expList.filter(e => e.date.startsWith(selectedYear));
       payList = payList.filter(p => (p.paymentDate || p.periodStart || '').startsWith(selectedYear));
+    } else if (salesPeriod === 'mingguan') {
+      if (selectedMonth !== 'all') {
+        txList = txList.filter(t => {
+          const d = new Date(t.date);
+          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` === selectedMonth;
+        });
+        expList = expList.filter(e => e.date.startsWith(selectedMonth));
+        payList = payList.filter(p => (p.paymentDate || p.periodStart || '').slice(0, 7) === selectedMonth);
+      } else if (selectedYear !== 'all') {
+        txList = txList.filter(t => new Date(t.date).getFullYear().toString() === selectedYear);
+        expList = expList.filter(e => e.date.startsWith(selectedYear));
+        payList = payList.filter(p => (p.paymentDate || p.periodStart || '').startsWith(selectedYear));
+      }
     } else {
       // Harian (Daily): filter by selectedMonth if not 'all'
       if (selectedMonth !== 'all') {
@@ -325,6 +342,27 @@ export default function ReportsView({
 
     return Object.values(dateMap).sort((a, b) => a.fullDate.localeCompare(b.fullDate));
   }, [filteredData.transactions]);
+
+  // 1b. Weekly Sales Trend Breakdown (Mingguan)
+  const weeklyTrend = useMemo(() => {
+    return buildWeeklySalesTrend({
+      transactions,
+      expenses,
+      payrolls,
+      selectedYear,
+      selectedMonth,
+      weekCount: weeklyRangeCount,
+    });
+  }, [transactions, expenses, payrolls, selectedYear, selectedMonth, weeklyRangeCount]);
+
+  const selectedMonthLabel = useMemo(() => {
+    if (selectedMonth === 'all') return undefined;
+    const [y, mon] = selectedMonth.split('-');
+    const yearNum = parseInt(y, 10);
+    const monNum = parseInt(mon, 10);
+    if (Number.isNaN(yearNum) || Number.isNaN(monNum)) return undefined;
+    return new Date(yearNum, monNum - 1).toLocaleString('id-ID', { month: 'long', year: 'numeric' });
+  }, [selectedMonth]);
 
   // 2. Monthly Sales Breakdown (Bulanan - 12 Bulan)
   const monthlySalesData = useMemo(() => {
@@ -528,6 +566,10 @@ export default function ReportsView({
       ? `TAHUN ${selectedYear}`
       : salesPeriod === 'bulanan'
       ? `TAHUN ${selectedYear} (12 BULAN)`
+      : salesPeriod === 'mingguan'
+      ? selectedMonth === 'all'
+        ? `TREN MINGGUAN (${weeklyRangeCount} PEKAN TERAKHIR - ${selectedYear})`
+        : `MINGGUAN - ${new Date(`${selectedMonth}-01`).toLocaleString('id-ID', { month: 'long', year: 'numeric' }).toUpperCase()}`
       : selectedMonth === 'all'
       ? 'SEMUA PERIODE'
       : new Date(`${selectedMonth}-01`).toLocaleString('id-ID', { month: 'long', year: 'numeric' }).toUpperCase();
@@ -682,7 +724,7 @@ export default function ReportsView({
             <h2 className="text-xl font-black text-slate-900 tracking-tight">Laporan Keuangan & Penjualan</h2>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Analisis lengkap penjualan harian, bulanan, tahunan, serta perhitungan akuntansi laba kotor dan laba bersih usaha TB.ERINA.
+            Analisis lengkap penjualan harian, bulanan, tahunan, serta perhitungan akuntansi laba kotor dan laba bersih usaha Bangunan POS.
           </p>
         </div>
 
@@ -704,8 +746,8 @@ export default function ReportsView({
             </select>
           </div>
 
-          {/* Month selector if salesPeriod is harian */}
-          {salesPeriod === 'harian' && (
+          {/* Month selector if salesPeriod is harian or mingguan */}
+          {(salesPeriod === 'harian' || salesPeriod === 'mingguan') && (
             <div className="flex items-center gap-1.5 bg-white border border-slate-200 px-3 py-1.5 rounded-xl shadow-xs">
               <CalendarDays className="w-3.5 h-3.5 text-slate-400" />
               <span className="text-[11px] font-bold text-slate-500">Bulan:</span>
@@ -813,24 +855,30 @@ export default function ReportsView({
       {/* TAB 1: PENJUALAN (HARIAN, BULANAN, TAHUNAN) */}
       {activeTab === 'penjualan' && (
         <div className="space-y-6">
-          {/* Sub-selector for Harian / Bulanan / Tahunan */}
-          <div className="flex items-center justify-between bg-slate-50 p-2.5 rounded-2xl border border-slate-200">
+          {/* Sub-selector for Harian / Mingguan / Bulanan / Tahunan */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-200">
             <span className="text-xs font-black text-slate-700 uppercase tracking-wider pl-2">
               Periode Penjualan:
             </span>
-            <div className="flex gap-1.5">
-              {(['harian', 'bulanan', 'tahunan'] as const).map(mode => (
+            <div className="flex flex-wrap gap-1.5">
+              {(['harian', 'mingguan', 'bulanan', 'tahunan'] as const).map(mode => (
                 <button
                   key={mode}
                   id={`btn-period-${mode}`}
                   onClick={() => setSalesPeriod(mode)}
-                  className={`px-4 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                  className={`px-4 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                     salesPeriod === mode
                       ? 'bg-orange-500 text-white shadow-sm'
                       : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/80'
                   }`}
                 >
-                  {mode === 'harian' ? 'Penjualan Harian' : mode === 'bulanan' ? 'Penjualan Bulanan' : 'Penjualan Tahunan'}
+                  {mode === 'harian'
+                    ? 'Penjualan Harian'
+                    : mode === 'mingguan'
+                    ? 'Penjualan Mingguan'
+                    : mode === 'bulanan'
+                    ? 'Penjualan Bulanan'
+                    : 'Penjualan Tahunan'}
                 </button>
               ))}
             </div>
@@ -888,106 +936,145 @@ export default function ReportsView({
           </div>
 
           {/* DYNAMIC CHART BASED ON PERIOD */}
-          <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
-              <div>
-                <h3 className="font-sans font-bold text-sm text-slate-900 flex items-center gap-1.5">
-                  <TrendingUp className="w-4 h-4 text-orange-500" /> 
-                  {salesPeriod === 'harian' 
-                    ? 'Tren Grafik Penjualan Harian' 
-                    : salesPeriod === 'bulanan' 
-                    ? `Grafik Penjualan Bulanan (Tahun ${selectedYear})` 
-                    : 'Grafik Pertumbuhan Penjualan Tahunan'}
-                </h3>
-                <p className="text-xs text-slate-400 mt-0.5">Perbandingan Pendapatan Omset vs Laba Kotor</p>
-              </div>
-
-              <div className="flex items-center gap-4 text-xs font-bold">
-                <span className="flex items-center gap-1 text-orange-600">
-                  <span className="w-3 h-3 rounded-full bg-orange-500 inline-block"></span> Omset Penjualan
-                </span>
-                <span className="flex items-center gap-1 text-emerald-600">
-                  <span className="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Laba Kotor
-                </span>
-              </div>
-            </div>
-
-            <div className="h-72 w-full text-[10px]">
-              {salesPeriod === 'harian' && (
-                dailySalesData.length === 0 ? (
-                  <div className="h-full flex items-center justify-center text-slate-400 text-xs">
-                    Belum ada data transaksi untuk filter harian ini.
+          {salesPeriod === 'mingguan' ? (
+            <WeeklySalesTrendCard
+              trend={weeklyTrend}
+              weekCount={weeklyRangeCount}
+              onChangeWeekCount={setWeeklyRangeCount}
+              chartMode={weeklyChartMode}
+              onChangeChartMode={setWeeklyChartMode}
+              isMonthFiltered={selectedMonth !== 'all'}
+              selectedMonthLabel={selectedMonthLabel}
+            />
+          ) : (
+            <>
+              <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
+                  <div>
+                    <h3 className="font-sans font-bold text-sm text-slate-900 flex items-center gap-1.5">
+                      <TrendingUp className="w-4 h-4 text-orange-500" /> 
+                      {salesPeriod === 'harian' 
+                        ? 'Tren Grafik Penjualan Harian' 
+                        : salesPeriod === 'bulanan' 
+                        ? `Grafik Penjualan Bulanan (Tahun ${selectedYear})` 
+                        : 'Grafik Pertumbuhan Penjualan Tahunan'}
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-0.5">Perbandingan Pendapatan Omset vs Laba Kotor</p>
                   </div>
-                ) : (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={dailySalesData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="colorDailyRev" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#f97316" stopOpacity={0.25}/>
-                          <stop offset="95%" stopColor="#f97316" stopOpacity={0}/>
-                        </linearGradient>
-                        <linearGradient id="colorDailyProf" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#10b981" stopOpacity={0.25}/>
-                          <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                      <XAxis dataKey="date" stroke="#94a3b8" />
-                      <YAxis stroke="#94a3b8" tickFormatter={(v) => `${(v / 1000).toLocaleString('id-ID')}k`} />
-                      <Tooltip formatter={(val) => toRupiah(Number(val))} />
-                      <Area type="monotone" dataKey="omset" name="Omset" stroke="#f97316" strokeWidth={2.5} fillOpacity={1} fill="url(#colorDailyRev)" />
-                      <Area type="monotone" dataKey="labaKotor" name="Laba Kotor" stroke="#10b981" strokeWidth={2} fillOpacity={1} fill="url(#colorDailyProf)" />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                )
-              )}
 
-              {salesPeriod === 'bulanan' && (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={monthlySalesData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                    <XAxis dataKey="month" stroke="#94a3b8" />
-                    <YAxis stroke="#94a3b8" tickFormatter={(v) => `${(v / 1000000).toFixed(0)}Jt`} />
-                    <Tooltip formatter={(val) => toRupiah(Number(val))} />
-                    <Bar dataKey="omset" name="Omset Penjualan" fill="#f97316" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="labaKotor" name="Laba Kotor" fill="#10b981" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              )}
+                  <div className="flex items-center gap-4 text-xs font-bold">
+                    <span className="flex items-center gap-1 text-orange-600">
+                      <span className="w-3 h-3 rounded-full bg-orange-500 inline-block"></span> Omset Penjualan
+                    </span>
+                    <span className="flex items-center gap-1 text-emerald-600">
+                      <span className="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Laba Kotor
+                    </span>
+                  </div>
+                </div>
 
-              {salesPeriod === 'tahunan' && (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={yearlySalesData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                    <XAxis dataKey="year" stroke="#94a3b8" />
-                    <YAxis stroke="#94a3b8" tickFormatter={(v) => `${(v / 1000000).toFixed(0)}Jt`} />
-                    <Tooltip formatter={(val) => toRupiah(Number(val))} />
-                    <Bar dataKey="omset" name="Omset Tahunan" fill="#f97316" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="labaKotor" name="Laba Kotor" fill="#10b981" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              )}
-            </div>
-          </div>
+                <div className="h-72 w-full text-[10px]">
+                  {salesPeriod === 'harian' && (
+                    dailySalesData.length === 0 ? (
+                      <div className="h-full flex items-center justify-center text-slate-400 text-xs">
+                        Belum ada data transaksi untuk filter harian ini.
+                      </div>
+                    ) : (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={dailySalesData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                          <defs>
+                            <linearGradient id="colorDailyRev" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#f97316" stopOpacity={0.25}/>
+                              <stop offset="95%" stopColor="#f97316" stopOpacity={0}/>
+                            </linearGradient>
+                            <linearGradient id="colorDailyProf" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#10b981" stopOpacity={0.25}/>
+                              <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                          <XAxis dataKey="date" stroke="#94a3b8" />
+                          <YAxis stroke="#94a3b8" tickFormatter={(v) => `${(v / 1000).toLocaleString('id-ID')}k`} />
+                          <Tooltip formatter={(val) => toRupiah(Number(val))} />
+                          <Area type="monotone" dataKey="omset" name="Omset" stroke="#f97316" strokeWidth={2.5} fillOpacity={1} fill="url(#colorDailyRev)" />
+                          <Area type="monotone" dataKey="labaKotor" name="Laba Kotor" stroke="#10b981" strokeWidth={2} fillOpacity={1} fill="url(#colorDailyProf)" />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    )
+                  )}
+
+                  {salesPeriod === 'bulanan' && (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={monthlySalesData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                        <XAxis dataKey="month" stroke="#94a3b8" />
+                        <YAxis stroke="#94a3b8" tickFormatter={(v) => `${(v / 1000000).toFixed(0)}Jt`} />
+                        <Tooltip formatter={(val) => toRupiah(Number(val))} />
+                        <Bar dataKey="omset" name="Omset Penjualan" fill="#f97316" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="labaKotor" name="Laba Kotor" fill="#10b981" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
+
+                  {salesPeriod === 'tahunan' && (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={yearlySalesData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                        <XAxis dataKey="year" stroke="#94a3b8" />
+                        <YAxis stroke="#94a3b8" tickFormatter={(v) => `${(v / 1000000).toFixed(0)}Jt`} />
+                        <Tooltip formatter={(val) => toRupiah(Number(val))} />
+                        <Bar dataKey="omset" name="Omset Tahunan" fill="#f97316" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="labaKotor" name="Laba Kotor" fill="#10b981" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
+                </div>
+              </div>
+
+              {/* Dedicated Weekly Sales Trend Recharts Section visible on all Sales Overview views */}
+              <WeeklySalesTrendCard
+                trend={weeklyTrend}
+                weekCount={weeklyRangeCount}
+                onChangeWeekCount={setWeeklyRangeCount}
+                chartMode={weeklyChartMode}
+                onChangeChartMode={setWeeklyChartMode}
+                isMonthFiltered={selectedMonth !== 'all'}
+                selectedMonthLabel={selectedMonthLabel}
+              />
+            </>
+          )}
 
           {/* PERIOD BREAKDOWN TABLE & PRODUCT RANKINGS */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Breakdown Table */}
             <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs lg:col-span-2">
               <h3 className="font-sans font-bold text-xs text-slate-800 uppercase tracking-wider mb-3">
-                {salesPeriod === 'harian' ? 'Rincian Penjualan Hari per Hari' : salesPeriod === 'bulanan' ? `Rekapitulasi 12 Bulan (${selectedYear})` : 'Rekapitulasi Penjualan Tahunan'}
+                {salesPeriod === 'harian'
+                  ? 'Rincian Penjualan Hari per Hari'
+                  : salesPeriod === 'mingguan'
+                  ? 'Rincian Penjualan Minggu per Minggu'
+                  : salesPeriod === 'bulanan'
+                  ? `Rekapitulasi 12 Bulan (${selectedYear})`
+                  : 'Rekapitulasi Penjualan Tahunan'}
               </h3>
 
               <div className="overflow-x-auto max-h-80">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-left text-xs tabular-nums">
                   <thead className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200 text-[10px] sticky top-0">
                     <tr>
-                      <th className="p-2.5">{salesPeriod === 'harian' ? 'Tanggal' : salesPeriod === 'bulanan' ? 'Bulan' : 'Tahun'}</th>
+                      <th className="p-2.5">
+                        {salesPeriod === 'harian'
+                          ? 'Tanggal'
+                          : salesPeriod === 'mingguan'
+                          ? 'Pekan (Senin–Minggu)'
+                          : salesPeriod === 'bulanan'
+                          ? 'Bulan'
+                          : 'Tahun'}
+                      </th>
                       <th className="p-2.5 text-center">Jml Transaksi</th>
                       <th className="p-2.5 text-right">Omset</th>
                       <th className="p-2.5 text-right">HPP</th>
                       <th className="p-2.5 text-right">Laba Kotor</th>
-                      <th className="p-2.5 text-right">Margin</th>
+                      <th className="p-2.5 text-right">{salesPeriod === 'mingguan' ? 'Margin / WoW' : 'Margin'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1002,6 +1089,31 @@ export default function ReportsView({
                             <td className="p-2.5 text-right text-slate-600">{toRupiah(row.hpp)}</td>
                             <td className="p-2.5 text-right font-bold text-emerald-600">{toRupiah(row.labaKotor)}</td>
                             <td className="p-2.5 text-right font-semibold text-emerald-700">{margin}%</td>
+                          </tr>
+                        );
+                      })
+                    )}
+
+                    {salesPeriod === 'mingguan' && (
+                      weeklyTrend.points.map((row) => {
+                        return (
+                          <tr key={row.weekKey} className="hover:bg-slate-50">
+                            <td className="p-2.5">
+                              <div className="font-bold text-slate-800">Minggu {row.weekNumber} · {row.weekLabel}</div>
+                              <div className="text-[10px] text-slate-400">{row.weekFullRange}</div>
+                            </td>
+                            <td className="p-2.5 text-center">{row.count} nota</td>
+                            <td className="p-2.5 text-right font-black text-slate-900 font-mono">{toRupiah(row.omset)}</td>
+                            <td className="p-2.5 text-right text-slate-600 font-mono">{toRupiah(row.hpp)}</td>
+                            <td className="p-2.5 text-right font-bold text-emerald-600 font-mono">{toRupiah(row.labaKotor)}</td>
+                            <td className="p-2.5 text-right">
+                              <div className="font-semibold text-emerald-700">{row.marginPct.toFixed(1)}%</div>
+                              {row.growthPct !== null && (
+                                <div className={`text-[10px] font-bold ${row.growthPct >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                                  {row.growthPct >= 0 ? '+' : ''}{row.growthPct.toFixed(1)}% WoW
+                                </div>
+                              )}
+                            </td>
                           </tr>
                         );
                       })

@@ -109,7 +109,7 @@ export default function BulkUploadView({
               Fitur Upload Masal Excel Memerlukan Izin
             </h2>
             <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
-              Hanya pengguna dengan izin otorisasi khusus dari Owner TB.ERINA yang dapat melakukan upload masal data penjualan untuk menjaga integritas pembukuan dan stok toko.
+              Hanya pengguna dengan izin otorisasi khusus dari Owner Bangunan POS yang dapat melakukan upload masal data penjualan untuk menjaga integritas pembukuan dan stok toko.
             </p>
           </div>
 
@@ -171,7 +171,7 @@ export default function BulkUploadView({
       'Catatan'
     ];
 
-    // Realistic sample rows based on TB.ERINA building materials
+    // Realistic sample rows based on Bangunan POS building materials
     const sampleRows = [
       [
         'INV-20261015-001',
@@ -278,9 +278,9 @@ export default function BulkUploadView({
     XLSX.utils.book_append_sheet(wb, ws, 'Template_Transaksi');
 
     if (format === 'csv') {
-      XLSX.writeFile(wb, 'Template_Upload_Transaksi_TBERINA.csv', { bookType: 'csv' });
+      XLSX.writeFile(wb, 'Template_Upload_Transaksi_BangunanPOS.csv', { bookType: 'csv' });
     } else {
-      XLSX.writeFile(wb, 'Template_Upload_Transaksi_TBERINA.xlsx', { bookType: 'xlsx' });
+      XLSX.writeFile(wb, 'Template_Upload_Transaksi_BangunanPOS.xlsx', { bookType: 'xlsx' });
     }
   };
 
@@ -533,7 +533,7 @@ export default function BulkUploadView({
       `- Total Omset: ${toRupiah(importSummary?.totalRevenue || 0)}\n` +
       `- Potong Stok Otomatis: ${autoDeductStock ? 'YA' : 'TIDAK'}\n` +
       `- Daftarkan Konsumen Baru: ${autoRegisterCustomers ? 'YA' : 'TIDAK'}\n\n` +
-      `Lanjutkan proses impor ke database toko TB.ERINA?`;
+      `Lanjutkan proses impor ke database toko Bangunan POS?`;
 
     if (!window.confirm(confirmMsg)) return;
 
@@ -677,7 +677,7 @@ export default function BulkUploadView({
               <div>
                 <h3 className="font-black text-base">Berhasil Mengimpor Transaksi Penjualan!</h3>
                 <p className="text-xs text-emerald-100">
-                  Sebanyak <strong>{uploadSuccess.invoiceCount} faktur penjualan</strong> ({uploadSuccess.itemCount} item barang) telah ditambahkan ke database TB.ERINA.
+                  Sebanyak <strong>{uploadSuccess.invoiceCount} faktur penjualan</strong> ({uploadSuccess.itemCount} item barang) telah ditambahkan ke database Bangunan POS.
                 </p>
               </div>
             </div>
@@ -730,7 +730,7 @@ export default function BulkUploadView({
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed">
-              Gunakan template resmi TB.ERINA agar kolom data sesuai dan terbaca otomatis oleh sistem kasir.
+              Gunakan template resmi Bangunan POS agar kolom data sesuai dan terbaca otomatis oleh sistem kasir.
             </p>
 
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-[11px] space-y-1.5 text-slate-600">
