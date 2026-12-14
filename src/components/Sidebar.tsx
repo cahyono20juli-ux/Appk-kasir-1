@@ -1,6 +1,6 @@
 import {
   ShoppingCart, Package, Users, BarChart3, Receipt, Database, Menu, X,
-  AlertTriangle, Settings, ClipboardList, UserCheck, Truck, Sliders,
+  AlertTriangle, Settings, ClipboardList, UserCheck, Truck, Sliders, BookOpenCheck,
   FileSpreadsheet, Download, FileUp, MapPin, LayoutGrid, FileText, LogOut
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
@@ -47,6 +47,7 @@ export default function Sidebar({
     { id: 'customers', label: 'Data Konsumen', shortLabel: 'Pelanggan', icon: Users },
     { id: 'deposit', label: 'Beli Titip', shortLabel: 'Titipan', icon: ClipboardList },
     { id: 'attendance', label: 'Absensi & Gaji', shortLabel: 'Absensi', icon: UserCheck },
+    { id: 'sop', label: 'SOP Karyawan', shortLabel: 'SOP', icon: BookOpenCheck },
     { id: 'reports', label: 'Laporan & Laba Rugi', shortLabel: 'Laporan', icon: BarChart3 },
     { id: 'expenses', label: 'Pengeluaran Toko', shortLabel: 'Biaya', icon: Receipt },
     {
@@ -66,7 +67,7 @@ export default function Sidebar({
     if ((item as { ownerOnly?: boolean }).ownerOnly && userRole !== 'owner') {
       return false;
     }
-    if (item.id === 'home' || item.id === 'settings') return true;
+    if (item.id === 'home' || item.id === 'settings' || item.id === 'sop') return true;
     if (!allowedTabs) return true;
     if (item.id === 'excel_upload') {
       return allowedTabs.includes('excel_upload') || allowedTabs.includes('bulk_upload');

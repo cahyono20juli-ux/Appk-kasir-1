@@ -73,6 +73,7 @@ const ReportsView = lazy(() => import('./components/ReportsView'));
 const BackupView = lazy(() => import('./components/BackupView'));
 const DepositView = lazy(() => import('./components/DepositView'));
 const EmployeeAttendanceView = lazy(() => import('./components/EmployeeAttendanceView'));
+const SOPView = lazy(() => import('./components/SOPView'));
 const PurchaseView = lazy(() => import('./components/PurchaseView'));
 const GoogleSheetsView = lazy(() => import('./components/GoogleSheetsView'));
 const ExcelUploadView = lazy(() => import('./components/ExcelUploadView'));
@@ -1135,6 +1136,10 @@ export default function App() {
                   setExpenses={setExpenses}
                   config={config}
                 />
+              )}
+
+              {activeTab === 'sop' && (
+                <SOPView employees={employees} />
               )}
 
               {activeTab === 'reports' && (

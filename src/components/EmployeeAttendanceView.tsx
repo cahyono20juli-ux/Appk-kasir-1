@@ -28,7 +28,9 @@ import {
   Layers,
   HelpCircle,
   Truck,
-  Check
+  Check,
+  LogIn,
+  LogOut
 } from 'lucide-react';
 import { 
   Employee, 
@@ -76,7 +78,7 @@ export default function EmployeeAttendanceView({
   const [activeSubTab, setActiveSubTab] = useState<'attendance' | 'payroll' | 'kasbon' | 'roles_employees'>('attendance');
 
   // Attendance states
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = (() => { const now = new Date(); return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10); })();
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
   const [attendanceSearch, setAttendanceSearch] = useState<string>('');
 
@@ -130,11 +132,43 @@ export default function EmployeeAttendanceView({
     return attendanceRecords.find(r => r.employeeId === empId && r.date === date);
   };
 
+  // Catat jam aktual dari waktu lokal perangkat toko.
+  const handleAttendancePunch = (emp: Employee, action: 'in' | 'out') => {
+    const now = new Date();
+    const localNow = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+    const punchDate = localNow.toISOString().slice(0, 10);
+    const punchTime = localNow.toISOString().slice(11, 16);
+    if (selectedDate !== punchDate) return;
+
+    setAttendanceRecords(prev => {
+      const existingIndex = prev.findIndex(r => r.employeeId === emp.id && r.date === punchDate);
+      const existing = existingIndex >= 0 ? prev[existingIndex] : undefined;
+      if (action === 'in' && existing?.checkInTime) return prev;
+      if (action === 'out' && (!existing?.checkInTime || existing?.checkOutTime)) return prev;
+
+      const nextRecord: AttendanceRecord = {
+        id: existing?.id || `att_${Date.now()}_${emp.id}`,
+        employeeId: emp.id,
+        employeeName: emp.name,
+        date: punchDate,
+        status: 'Hadir',
+        checkInTime: action === 'in' ? punchTime : existing?.checkInTime,
+        checkOutTime: action === 'out' ? punchTime : existing?.checkOutTime,
+        overtimeHours: existing?.overtimeHours || 0,
+        notes: existing?.notes || ''
+      };
+      if (existingIndex >= 0) {
+        return prev.map((record, index) => index === existingIndex ? nextRecord : record);
+      }
+      return [nextRecord, ...prev];
+    });
+  };
+
   const handleUpdateAttendanceStatus = (
     emp: Employee, 
     status: AttendanceStatus, 
-    checkIn = '07:30', 
-    checkOut = '16:30'
+    checkIn?: string, 
+    checkOut?: string
   ) => {
     setAttendanceRecords(prev => {
       const existingIdx = prev.findIndex(r => r.employeeId === emp.id && r.date === selectedDate);
@@ -206,8 +240,8 @@ export default function EmployeeAttendanceView({
           employeeName: emp.name,
           date: selectedDate,
           status: 'Hadir',
-          checkInTime: existing?.checkInTime || '07:30',
-          checkOutTime: existing?.checkOutTime || '16:30',
+          checkInTime: existing?.checkInTime,
+          checkOutTime: existing?.checkOutTime,
           overtimeHours: existing?.overtimeHours || 0,
           notes: existing?.notes || ''
         };
@@ -779,6 +813,21 @@ export default function EmployeeAttendanceView({
                         >
                           <XCircle className="w-3.5 h-3.5" /> Alpa
                         </button>
+                        
+                        <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1">
+                          <button type="button" disabled={selectedDate !== todayStr || !!record?.checkInTime}
+                            onClick={() => handleAttendancePunch(emp, 'in')}
+                            className="px-3 py-1.5 rounded-lg text-[11px] font-extrabold flex items-center gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed transition-colors"
+                            title={record?.checkInTime ? `Sudah masuk pukul ${record.checkInTime}` : 'Catat jam masuk sekarang'}>
+                            <LogIn className="w-3.5 h-3.5" /> Masuk {record?.checkInTime || ''}
+                          </button>
+                          <button type="button" disabled={selectedDate !== todayStr || !record?.checkInTime || !!record?.checkOutTime}
+                            onClick={() => handleAttendancePunch(emp, 'out')}
+                            className="px-3 py-1.5 rounded-lg text-[11px] font-extrabold flex items-center gap-1.5 bg-slate-800 text-white hover:bg-slate-900 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed transition-colors"
+                            title={record?.checkOutTime ? `Sudah pulang pukul ${record.checkOutTime}` : 'Catat jam pulang sekarang'}>
+                            <LogOut className="w-3.5 h-3.5" /> Pulang {record?.checkOutTime || ''}
+                          </button>
+                        </div>
                       </div>
 
                       {/* Right: Overtime & Notes */}
