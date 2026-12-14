@@ -67,7 +67,7 @@ export default function Sidebar({
     if ((item as { ownerOnly?: boolean }).ownerOnly && userRole !== 'owner') {
       return false;
     }
-    if (item.id === 'home' || item.id === 'settings') return true;
+    if (item.id === 'home' || item.id === 'settings' || item.id === 'sop') return true;
     if (!allowedTabs) return true;
     if (item.id === 'excel_upload') {
       return allowedTabs.includes('excel_upload') || allowedTabs.includes('bulk_upload');
