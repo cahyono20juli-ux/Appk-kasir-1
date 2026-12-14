@@ -32,6 +32,11 @@ let isSigningIn = false;
 // STRICT REQUIREMENT: In-memory only cache for access token, never localStorage
 let cachedAccessToken: string | null = null;
 
+// Share the Google OAuth token obtained during the app's primary Gmail login.
+export const setGoogleSheetsAccessToken = (token: string | null): void => {
+  cachedAccessToken = token;
+};
+
 // Auth listener
 export const initAuth = (
   onAuthSuccess?: (user: User, token: string) => void,
