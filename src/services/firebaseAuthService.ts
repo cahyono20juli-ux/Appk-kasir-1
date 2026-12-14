@@ -385,6 +385,7 @@ export async function saveGmailUserProfileToFirestore(params: {
 }
 
 export async function signOutFirebaseAuth(): Promise<void> {
+  setGoogleSheetsAccessToken(null);
   try {
     await signOut(auth);
   } catch {
