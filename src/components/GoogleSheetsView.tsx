@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
-  googleSignIn, logout, initAuth, listSpreadsheets, 
+  googleSignIn, initAuth, listSpreadsheets, 
   exportAllStoreData, parseMaterialsFromSheet, DriveSpreadsheetFile, 
   ImportedMaterialRow, ExportToSheetsPayload, formatFirebaseAuthError
 } from '../services/googleSheetsService';
@@ -125,13 +125,6 @@ export default function GoogleSheetsView({
     } finally {
       setIsAuthenticating(false);
     }
-  };
-
-  const handleSignOut = async () => {
-    await logout();
-    setCurrentUser(null);
-    setHasToken(false);
-    setSpreadsheets([]);
   };
 
   // Trigger Full Export
@@ -285,7 +278,6 @@ export default function GoogleSheetsView({
                   <div className="text-[11px] text-emerald-100 truncate">{currentUser.email}</div>
                   <div className="text-[11px] text-emerald-300 mt-1">Terhubung</div>
                 </div>
-                <button id="btn-google-signout" onClick={handleSignOut} className="text-xs text-white/70 hover:text-white flex items-center gap-1"><LogOut className="w-3 h-3" /> Keluar</button>
               </div>
             ) : (
               <div className="flex items-center justify-between gap-3">
