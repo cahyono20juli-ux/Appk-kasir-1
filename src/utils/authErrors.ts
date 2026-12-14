@@ -105,12 +105,19 @@ export function formatFirebaseAuthError(error: unknown): FriendlyAuthError {
     const currentHost =
       typeof window !== 'undefined' && window.location?.hostname
         ? window.location.hostname
-        : '';
+        : 'domain aplikasi';
     return {
       code: 'auth/unauthorized-domain',
-      message: currentHost
-        ? `Domain "${currentHost}" belum terdaftar di Authorized Domains Firebase Auth. Gunakan login langsung Alamat Gmail di bawah atau hubungi pemilik toko.`
-        : 'Domain aplikasi belum terdaftar di Firebase Auth. Hubungi pemilik toko.',
+      message: `Login Google ditolak karena domain "${currentHost}" belum diizinkan Firebase. Pemilik aplikasi perlu menambahkan erinamajubangunan.online di Firebase Console > Authentication > Settings > Authorized domains. Sementara itu, gunakan Masuk Akun dengan email dan kata sandi yang sudah terdaftar.`,
+      isCancelled: false,
+      suggestDirectEmail: true,
+    };
+  }
+
+  if (code === 'auth/operation-not-allowed') {
+    return {
+      code,
+      message: 'Metode Email/Kata Sandi belum diaktifkan di Firebase Authentication. Pemilik aplikasi perlu membuka Firebase Console > Authentication > Sign-in method, lalu mengaktifkan Email/Password. Akun tidak dibuat lokal agar tetap aman dan bisa sinkron antarperangkat.',
       isCancelled: false,
       suggestDirectEmail: true,
     };
