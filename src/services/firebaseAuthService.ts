@@ -23,6 +23,7 @@ import {
 import { formatFirebaseAuthError } from '../utils/authErrors';
 import { DEFAULT_OWNER_GMAIL, isValidEmailAddress } from '../utils/authSession';
 import { UserAccount } from '../types';
+import { setGoogleSheetsAccessToken } from './googleSheetsService';
 
 export interface FirestoreUserProfileDoc {
   uid: string;
@@ -44,6 +45,13 @@ interface StoredDirectAccountRecord {
 const DIRECT_ACCOUNTS_STORAGE_KEY = 'tberina_direct_gmail_accounts';
 
 const gmailProvider = new GoogleAuthProvider();
+[
+  'https://www.googleapis.com/auth/drive',
+  'https://www.googleapis.com/auth/drive.file',
+  'https://www.googleapis.com/auth/drive.readonly',
+  'https://www.googleapis.com/auth/spreadsheets',
+  'https://www.googleapis.com/auth/spreadsheets.readonly',
+].forEach((scope) => gmailProvider.addScope(scope));
 gmailProvider.setCustomParameters({ prompt: 'select_account' });
 
 function fallbackDigestHex(input: string): string {
@@ -143,6 +151,8 @@ export async function signInWithGmailPopup(): Promise<{
 }> {
   try {
     const result = await signInWithPopup(auth, gmailProvider);
+    const googleCredential = GoogleAuthProvider.credentialFromResult(result);
+    setGoogleSheetsAccessToken(googleCredential?.accessToken || null);
     const fbUser = result.user;
     const email = (fbUser.email || '').trim().toLowerCase();
     if (!email) {
@@ -375,6 +385,7 @@ export async function saveGmailUserProfileToFirestore(params: {
 }
 
 export async function signOutFirebaseAuth(): Promise<void> {
+  setGoogleSheetsAccessToken(null);
   try {
     await signOut(auth);
   } catch {
