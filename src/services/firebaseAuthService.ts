@@ -254,13 +254,10 @@ export async function signInOrRegisterDirectEmail(params: {
       };
     } catch (error: unknown) {
       const code = (error as { code?: string } | null)?.code || '';
-      // If Email/Password provider isn't enabled yet in Firebase Console or network drops,
-      // gracefully proceed to Device Salted Email Registry so different users are never locked out!
-      const canFallbackToLocalRegistry =
-        code === 'auth/operation-not-allowed' ||
-        code === 'auth/network-request-failed' ||
-        code === 'auth/internal-error' ||
-        code === 'auth/unauthorized-domain';
+      // Only allow the device cache as a fallback for a genuine network outage.
+      // Provider/domain configuration errors must not silently create device-only accounts,
+      // because those accounts cannot authenticate or synchronize across devices.
+      const canFallbackToLocalRegistry = code === 'auth/network-request-failed';
 
       if (!canFallbackToLocalRegistry) {
         const friendly = formatFirebaseAuthError(error);
@@ -269,8 +266,12 @@ export async function signInOrRegisterDirectEmail(params: {
     }
   }
 
-  // 2. Device Salted Credential Registry (unblocks any Gmail account when Google Verification / Firebase Email-Password is unavailable or offline)
+  // 2. Device cache is only for signing in to an account previously authenticated online.
+  // Never create a new local-only account: it would not exist in Firebase or sync to other devices.
   const registry = loadDirectAccountRegistry();
+  if (!isOnline && params.mode === 'register') {
+    throw new Error('Koneksi internet diperlukan untuk membuat akun yang bisa digunakan di perangkat lain. Sambungkan internet lalu coba lagi.');
+  }
   const existingRecord = registry.find((r) => r.email === cleanEmail);
 
   if (params.mode === 'register') {
