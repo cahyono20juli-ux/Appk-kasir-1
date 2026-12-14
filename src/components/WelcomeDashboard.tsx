@@ -387,7 +387,8 @@ export default function WelcomeDashboard({
                   </div>
                 )}
 
-                {/* Option 1: Direct Email + Password (Always accessible for ANY Gmail without Google Consent Screen block) */}
+                {/* Option 1: Direct Email + Password (Firebase account, separate from Google password) */}
+                <p className="text-[11px] text-slate-500">Gunakan alamat Gmail Anda, lalu buat kata sandi khusus untuk aplikasi ini. Jangan masukkan kata sandi akun Google.</p>
                 <form onSubmit={handleDirectEmailSubmit} className="space-y-3">
                   <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200/70">
                     <button
@@ -464,7 +465,7 @@ export default function WelcomeDashboard({
                       htmlFor="welcome-direct-password"
                       className="text-[11px] font-bold text-slate-600 block mb-1"
                     >
-                      Kata Sandi (Min. 6 Karakter)
+                      Kata Sandi Aplikasi (bukan sandi Gmail)
                     </label>
                     <div className="relative">
                       <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -475,7 +476,7 @@ export default function WelcomeDashboard({
                         minLength={6}
                         value={directPassword}
                         onChange={(e) => setDirectPassword(e.target.value)}
-                        placeholder="Minimal 6 karakter"
+                        placeholder="Buat kata sandi khusus aplikasi"
                         className="w-full pl-9 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B4A8B]"
                       />
                     </div>
@@ -495,7 +496,7 @@ export default function WelcomeDashboard({
                     ) : directMode === 'register' ? (
                       <>
                         <UserPlus2 className="w-4 h-4" />
-                        <span>Daftar &amp; Masuk dengan Email Gmail</span>
+                        <span>Daftar &amp; Masuk dengan Email & Kata Sandi</span>
                       </>
                     ) : (
                       <>
