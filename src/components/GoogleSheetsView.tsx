@@ -10,7 +10,7 @@ import {
   exportAllStoreData, parseMaterialsFromSheet, DriveSpreadsheetFile, 
   ImportedMaterialRow, ExportToSheetsPayload, formatFirebaseAuthError
 } from '../services/googleSheetsService';
-import { Material, Customer, Transaction, Expense, StoreConfig, Deposit, PurchaseOrder } from '../types';
+import { Material, Customer, Transaction, Expense, StoreConfig, Deposit, PurchaseOrder, Employee, AttendanceRecord, KasbonRecord, PayrollRecord } from '../types';
 import { toRupiah } from './ReceiptModal';
 
 interface GoogleSheetsViewProps {
@@ -21,6 +21,10 @@ interface GoogleSheetsViewProps {
   expenses: Expense[];
   deposits: Deposit[];
   purchases: PurchaseOrder[];
+  employees: Employee[];
+  attendanceRecords: AttendanceRecord[];
+  kasbonRecords: KasbonRecord[];
+  payrollRecords: PayrollRecord[];
   config: StoreConfig;
   setConfig: React.Dispatch<React.SetStateAction<StoreConfig>>;
 }
@@ -33,6 +37,10 @@ export default function GoogleSheetsView({
   expenses,
   deposits,
   purchases,
+  employees,
+  attendanceRecords,
+  kasbonRecords,
+  payrollRecords,
   config,
   setConfig
 }: GoogleSheetsViewProps) {
@@ -161,7 +169,11 @@ export default function GoogleSheetsView({
         customers,
         deposits,
         purchases,
-        config
+        config,
+        employees,
+        attendanceRecords,
+        kasbonRecords,
+        payrollRecords
       };
 
       const targetId = exportMode === 'existing' 
@@ -341,7 +353,7 @@ export default function GoogleSheetsView({
               </div>
             </div>
             <span className="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-semibold">
-              7 Tab Lembar Kerja
+              11 Tab Lembar Kerja
             </span>
           </div>
 
