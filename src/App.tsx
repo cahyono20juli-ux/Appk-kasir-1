@@ -1241,6 +1241,10 @@ export default function App() {
                   expenses={expenses}
                   deposits={deposits}
                   purchases={purchases}
+                  employees={employees}
+                  attendanceRecords={attendanceRecords}
+                  kasbonRecords={kasbonRecords}
+                  payrollRecords={payrollRecords}
                   config={config}
                   setConfig={setConfig}
                 />
