@@ -10,7 +10,7 @@ import {
   exportAllStoreData, parseMaterialsFromSheet, DriveSpreadsheetFile, 
   ImportedMaterialRow, ExportToSheetsPayload, formatFirebaseAuthError
 } from '../services/googleSheetsService';
-import { Material, Customer, Transaction, Expense, StoreConfig, Deposit, PurchaseOrder } from '../types';
+import { Material, Customer, Transaction, Expense, StoreConfig, Deposit, PurchaseOrder, Employee, AttendanceRecord, KasbonRecord, PayrollRecord } from '../types';
 import { toRupiah } from './ReceiptModal';
 
 interface GoogleSheetsViewProps {
@@ -21,6 +21,10 @@ interface GoogleSheetsViewProps {
   expenses: Expense[];
   deposits: Deposit[];
   purchases: PurchaseOrder[];
+  employees: Employee[];
+  attendanceRecords: AttendanceRecord[];
+  kasbonRecords: KasbonRecord[];
+  payrollRecords: PayrollRecord[];
   config: StoreConfig;
   setConfig: React.Dispatch<React.SetStateAction<StoreConfig>>;
 }
@@ -33,6 +37,10 @@ export default function GoogleSheetsView({
   expenses,
   deposits,
   purchases,
+  employees,
+  attendanceRecords,
+  kasbonRecords,
+  payrollRecords,
   config,
   setConfig
 }: GoogleSheetsViewProps) {
@@ -42,6 +50,11 @@ export default function GoogleSheetsView({
   const [isAuthenticating, setIsAuthenticating] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authNoticeIsCancel, setAuthNoticeIsCancel] = useState<boolean>(false);
+  const [autoSyncNotice, setAutoSyncNotice] = useState(() => {
+    const error = localStorage.getItem('tberina_sheets_sync_error');
+    const lastSync = localStorage.getItem('tberina_sheets_last_sync_at');
+    return error ? { status: 'error', message: error } : lastSync ? { status: 'synced', message: new Date(lastSync).toLocaleString('id-ID') } : null;
+  });
 
   // Spreadsheets Drive list
   const [spreadsheets, setSpreadsheets] = useState<DriveSpreadsheetFile[]>([]);
@@ -83,6 +96,21 @@ export default function GoogleSheetsView({
       }
     );
     return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    const handleAutoSync = (event: Event) => {
+      const detail = (event as CustomEvent<{ status: string; at?: string; message?: string }>).detail;
+      if (!detail) return;
+      setAutoSyncNotice({
+        status: detail.status,
+        message: detail.status === 'synced'
+          ? new Date(detail.at || Date.now()).toLocaleString('id-ID')
+          : detail.message || 'Sinkronisasi otomatis gagal.',
+      });
+    };
+    window.addEventListener('tberina:sheets-sync', handleAutoSync);
+    return () => window.removeEventListener('tberina:sheets-sync', handleAutoSync);
   }, []);
 
   // Fetch Spreadsheets when user has token
@@ -141,7 +169,11 @@ export default function GoogleSheetsView({
         customers,
         deposits,
         purchases,
-        config
+        config,
+        employees,
+        attendanceRecords,
+        kasbonRecords,
+        payrollRecords
       };
 
       const targetId = exportMode === 'existing' 
@@ -294,6 +326,17 @@ export default function GoogleSheetsView({
         </div>}
       </div>
 
+      {autoSyncNotice && (
+        <div
+          role={autoSyncNotice.status === 'error' ? 'alert' : 'status'}
+          className={`rounded-xl border px-4 py-3 text-xs ${autoSyncNotice.status === 'error' ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}
+        >
+          {autoSyncNotice.status === 'error'
+            ? `Sinkronisasi Google Sheets otomatis gagal: ${autoSyncNotice.message}`
+            : `Sinkronisasi Google Sheets otomatis terakhir berhasil: ${autoSyncNotice.message}`}
+        </div>
+      )}
+
       {/* Main Grid: 2 Columns for Export and Import */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         
@@ -310,7 +353,7 @@ export default function GoogleSheetsView({
               </div>
             </div>
             <span className="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-semibold">
-              7 Tab Lembar Kerja
+              11 Tab Lembar Kerja
             </span>
           </div>
 

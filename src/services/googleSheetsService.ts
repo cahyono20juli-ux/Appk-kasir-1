@@ -7,7 +7,7 @@ import {
 } from 'firebase/auth';
 import { auth } from '../firebase';
 import { formatFirebaseAuthError, FriendlyAuthError } from '../utils/authErrors';
-import { Material, Customer, Transaction, Expense, StoreConfig, Deposit, PurchaseOrder } from '../types';
+import { Material, Customer, Transaction, Expense, StoreConfig, Deposit, PurchaseOrder, Employee, AttendanceRecord, KasbonRecord, PayrollRecord } from '../types';
 
 export { formatFirebaseAuthError };
 export type { FriendlyAuthError };
@@ -177,6 +177,26 @@ export const createSpreadsheet = async (
 };
 
 // 3. Write data to a specific range in a spreadsheet
+export const clearSheetData = async (
+  spreadsheetId: string,
+  range: string
+): Promise<void> => {
+  const token = await requireAccessToken();
+  const encodedRange = encodeURIComponent(range);
+  const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodedRange}:clear`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({})
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error?.message || `Gagal membersihkan data Sheet (${res.status})`);
+  }
+};
+
 export const writeSheetData = async (
   spreadsheetId: string,
   range: string,
@@ -327,6 +347,10 @@ export interface ExportToSheetsPayload {
   deposits: Deposit[];
   purchases: PurchaseOrder[];
   config: StoreConfig;
+  employees?: Employee[];
+  attendanceRecords?: AttendanceRecord[];
+  kasbonRecords?: KasbonRecord[];
+  payrollRecords?: PayrollRecord[];
 }
 
 export const exportAllStoreData = async (
@@ -335,6 +359,10 @@ export const exportAllStoreData = async (
   customTitle?: string
 ): Promise<{ spreadsheetId: string; spreadsheetUrl: string }> => {
   const { materials, transactions, expenses, customers, deposits, purchases, config } = payload;
+  const employees = payload.employees || [];
+  const attendanceRecords = payload.attendanceRecords || [];
+  const kasbonRecords = payload.kasbonRecords || [];
+  const payrollRecords = payload.payrollRecords || [];
   const now = new Date();
   const dateStr = now.toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' });
   const title = customTitle || `${config.name || 'TB. ERINA'} - Database & Laporan (${dateStr})`;
@@ -346,7 +374,11 @@ export const exportAllStoreData = async (
     'Data Pelanggan & Piutang',
     'Pengeluaran Toko',
     'Beli Titip (Deposit)',
-    'Restock Kulakan'
+    'Restock Kulakan',
+    'Data Karyawan',
+    'Absensi Karyawan',
+    'Kasbon Karyawan',
+    'Penggajian'
   ];
 
   let spreadsheetId = existingSpreadsheetId;
@@ -362,6 +394,11 @@ export const exportAllStoreData = async (
     for (const name of SHEET_NAMES) {
       await ensureSheetExists(spreadsheetId, name);
     }
+  }
+
+  // Clear old values first so deleted records do not remain as stale rows.
+  for (const name of SHEET_NAMES) {
+    await clearSheetData(spreadsheetId, `'${name}'!A:Z`);
   }
 
   // --- 1. RINGKASAN TOKO ---
@@ -527,6 +564,38 @@ export const exportAllStoreData = async (
     purHeaders,
     ...purRows
   ]);
+
+  // --- 8. DATA KARYAWAN ---
+  const employeeHeaders = ['No', 'Nama Karyawan', 'Jabatan', 'No. HP', 'Alamat', 'Sistem Upah', 'Upah Harian (Rp)', 'Gaji Bulanan (Rp)', 'Uang Makan/Hari (Rp)', 'Tarif Lembur/Jam (Rp)', 'Tanggal Mulai', 'Status'];
+  const employeeRows = employees.map((e, idx) => [
+    idx + 1, e.name, e.role, e.phone || '-', e.address || '-', e.wageType,
+    e.dailyWage, e.monthlyWage, e.dailyAllowance, e.overtimeRatePerHour, e.startDate, e.status
+  ]);
+  await writeSheetData(spreadsheetId, "'Data Karyawan'!A1:L" + (employeeRows.length + 1), [employeeHeaders, ...employeeRows]);
+
+  // --- 9. ABSENSI KARYAWAN ---
+  const attendanceHeaders = ['No', 'Tanggal', 'Nama Karyawan', 'Status', 'Jam Masuk', 'Jam Pulang', 'Jam Lembur', 'Catatan'];
+  const attendanceRows = attendanceRecords.map((a, idx) => [
+    idx + 1, a.date, a.employeeName, a.status, a.checkInTime || '-', a.checkOutTime || '-', a.overtimeHours || 0, a.notes || '-'
+  ]);
+  await writeSheetData(spreadsheetId, "'Absensi Karyawan'!A1:H" + (attendanceRows.length + 1), [attendanceHeaders, ...attendanceRows]);
+
+  // --- 10. KASBON KARYAWAN ---
+  const kasbonHeaders = ['No', 'Tanggal', 'Nama Karyawan', 'Nominal Kasbon (Rp)', 'Sudah Dibayar (Rp)', 'Sisa Kasbon (Rp)', 'Status', 'Alasan'];
+  const kasbonRows = kasbonRecords.map((k, idx) => [
+    idx + 1, k.date, k.employeeName, k.amount, k.paidAmount, Math.max(0, k.amount - k.paidAmount), k.status, k.reason || '-'
+  ]);
+  await writeSheetData(spreadsheetId, "'Kasbon Karyawan'!A1:H" + (kasbonRows.length + 1), [kasbonHeaders, ...kasbonRows]);
+
+  // --- 11. PENGGAJIAN ---
+  const payrollHeaders = ['No', 'No Slip', 'Nama Karyawan', 'Jabatan', 'Periode Mulai', 'Periode Selesai', 'Tanggal Bayar', 'Hadir', 'Setengah Hari', 'Sakit', 'Izin', 'Alpa', 'Jam Lembur', 'Gaji Pokok (Rp)', 'Tunjangan (Rp)', 'Lembur (Rp)', 'Bonus (Rp)', 'Potongan Kasbon (Rp)', 'Potongan Lain (Rp)', 'Gaji Bersih (Rp)', 'Metode Bayar', 'Status'];
+  const payrollRows = payrollRecords.map((p, idx) => [
+    idx + 1, p.payrollNumber, p.employeeName, p.employeeRole, p.periodStart, p.periodEnd, p.paymentDate,
+    p.presentDays, p.halfDays, p.sickDays, p.permissionDays, p.absentDays, p.overtimeHours,
+    p.baseWage, p.allowanceTotal, p.overtimeTotal, p.bonus, p.kasbonDeduction, p.otherDeduction,
+    p.netSalary, p.paymentMethod, p.status
+  ]);
+  await writeSheetData(spreadsheetId, "'Penggajian'!A1:V" + (payrollRows.length + 1), [payrollHeaders, ...payrollRows]);
 
   return { spreadsheetId, spreadsheetUrl };
 };

@@ -22,10 +22,10 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'Bangunan POS',
-          short_name: 'Bangunan POS',
+          name: 'TB. ERINA',
+          short_name: 'TB. ERINA',
           description:
-            'Aplikasi Kasir POS, Inventaris Material Bangunan, dan Laporan Keuangan Bangunan POS untuk Android & Desktop.',
+            'Aplikasi kasir dan operasional TB. ERINA untuk Android dan komputer, dengan dukungan penggunaan offline.',
           theme_color: '#0f172a',
           background_color: '#0f172a',
           display: 'standalone',
@@ -60,7 +60,7 @@ export default defineConfig(() => {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           runtimeCaching: [
             {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+              urlPattern: /^https:\/\/fonts.googleapis.com\/.*/i,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'google-fonts-cache',
@@ -74,7 +74,7 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+              urlPattern: /^https:\/\/fonts.gstatic.com\/.*/i,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'gstatic-fonts-cache',

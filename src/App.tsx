@@ -44,6 +44,7 @@ import {
 } from './utils/authSession';
 import { auth, testConnection } from './firebase';
 import { signOutFirebaseAuth } from './services/firebaseAuthService';
+import { exportAllStoreData, getAccessToken } from './services/googleSheetsService';
 import {
   ALL_DATASET_KEYS,
   DatasetKey,
@@ -225,6 +226,8 @@ export default function App() {
   const prevSerializedRef = useRef<Partial<Record<DatasetKey, string>>>({});
   const isSyncingRef = useRef(false);
   const syncDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isSheetsExportingRef = useRef(false);
+  const sheetsExportQueuedRef = useRef(false);
 
   const currentSnapshot: StoreDatasetSnapshot = {
     materials,
@@ -251,6 +254,55 @@ export default function App() {
 
   const googleSessionRef = useRef<PersistentGmailSession | null>(persistentGoogleSession);
   googleSessionRef.current = persistentGoogleSession;
+
+  const runAutomaticSheetsExport = async () => {
+    const spreadsheetId = localStorage.getItem('tberina_last_sheet_id');
+    if (!spreadsheetId || typeof navigator !== 'undefined' && !navigator.onLine) return;
+
+    const accessToken = await getAccessToken();
+    if (!accessToken) return; // Google OAuth token is supplied by the primary Gmail login.
+
+    if (isSheetsExportingRef.current) {
+      sheetsExportQueuedRef.current = true;
+      return;
+    }
+
+    isSheetsExportingRef.current = true;
+    try {
+      const snapshot = snapshotRef.current;
+      await exportAllStoreData({
+        materials: snapshot.materials,
+        transactions: snapshot.transactions,
+        expenses: snapshot.expenses,
+        customers: snapshot.customers,
+        deposits: snapshot.deposits,
+        purchases: snapshot.purchases,
+        config: snapshot.config,
+        employees: snapshot.employees,
+        attendanceRecords: snapshot.attendanceRecords,
+        kasbonRecords: snapshot.kasbonRecords,
+        payrollRecords: snapshot.payrollRecords,
+      }, spreadsheetId);
+      localStorage.setItem('tberina_sheets_last_sync_at', new Date().toISOString());
+      localStorage.removeItem('tberina_sheets_sync_error');
+      window.dispatchEvent(new CustomEvent('tberina:sheets-sync', {
+        detail: { status: 'synced', at: new Date().toISOString() },
+      }));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Gagal menyinkronkan Google Sheets.';
+      localStorage.setItem('tberina_sheets_sync_error', message);
+      window.dispatchEvent(new CustomEvent('tberina:sheets-sync', {
+        detail: { status: 'error', message },
+      }));
+      console.warn('Automatic Google Sheets sync failed:', error);
+    } finally {
+      isSheetsExportingRef.current = false;
+      if (sheetsExportQueuedRef.current) {
+        sheetsExportQueuedRef.current = false;
+        window.setTimeout(() => { void runAutomaticSheetsExport(); }, 700);
+      }
+    }
+  };
 
   const applyHydratedUpdates = (updates: Partial<StoreDatasetSnapshot>) => {
     const keys = Object.keys(updates) as DatasetKey[];
@@ -456,8 +508,12 @@ export default function App() {
     }
 
     syncDebounceTimerRef.current = setTimeout(() => {
-      void runCloudSyncCycle(activeSession, false);
-    }, 850);
+      void (async () => {
+        await runCloudSyncCycle(activeSession, false);
+        // Google Sheets is a reporting/backup mirror. Firestore remains the live transactional source.
+        await runAutomaticSheetsExport();
+      })();
+    }, 1200);
 
     return () => {
       if (syncDebounceTimerRef.current) {
@@ -1185,6 +1241,10 @@ export default function App() {
                   expenses={expenses}
                   deposits={deposits}
                   purchases={purchases}
+                  employees={employees}
+                  attendanceRecords={attendanceRecords}
+                  kasbonRecords={kasbonRecords}
+                  payrollRecords={payrollRecords}
                   config={config}
                   setConfig={setConfig}
                 />
