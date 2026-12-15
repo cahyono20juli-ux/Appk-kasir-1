@@ -42,6 +42,11 @@ export default function GoogleSheetsView({
   const [isAuthenticating, setIsAuthenticating] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authNoticeIsCancel, setAuthNoticeIsCancel] = useState<boolean>(false);
+  const [autoSyncNotice, setAutoSyncNotice] = useState(() => {
+    const error = localStorage.getItem('tberina_sheets_sync_error');
+    const lastSync = localStorage.getItem('tberina_sheets_last_sync_at');
+    return error ? { status: 'error', message: error } : lastSync ? { status: 'synced', message: new Date(lastSync).toLocaleString('id-ID') } : null;
+  });
 
   // Spreadsheets Drive list
   const [spreadsheets, setSpreadsheets] = useState<DriveSpreadsheetFile[]>([]);
@@ -83,6 +88,21 @@ export default function GoogleSheetsView({
       }
     );
     return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    const handleAutoSync = (event: Event) => {
+      const detail = (event as CustomEvent<{ status: string; at?: string; message?: string }>).detail;
+      if (!detail) return;
+      setAutoSyncNotice({
+        status: detail.status,
+        message: detail.status === 'synced'
+          ? new Date(detail.at || Date.now()).toLocaleString('id-ID')
+          : detail.message || 'Sinkronisasi otomatis gagal.',
+      });
+    };
+    window.addEventListener('tberina:sheets-sync', handleAutoSync);
+    return () => window.removeEventListener('tberina:sheets-sync', handleAutoSync);
   }, []);
 
   // Fetch Spreadsheets when user has token
@@ -293,6 +313,17 @@ export default function GoogleSheetsView({
           <div className="flex items-center justify-between gap-2"><span>{authError}</span><button type="button" onClick={() => setAuthError(null)} className="font-bold">Tutup</button></div>
         </div>}
       </div>
+
+      {autoSyncNotice && (
+        <div
+          role={autoSyncNotice.status === 'error' ? 'alert' : 'status'}
+          className={`rounded-xl border px-4 py-3 text-xs ${autoSyncNotice.status === 'error' ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}
+        >
+          {autoSyncNotice.status === 'error'
+            ? `Sinkronisasi Google Sheets otomatis gagal: ${autoSyncNotice.message}`
+            : `Sinkronisasi Google Sheets otomatis terakhir berhasil: ${autoSyncNotice.message}`}
+        </div>
+      )}
 
       {/* Main Grid: 2 Columns for Export and Import */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
