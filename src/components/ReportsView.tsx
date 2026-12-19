@@ -712,6 +712,68 @@ export default function ReportsView({
     triggerHtmlPrint(html);
   };
 
+
+  // Export rekap transaksi, pengeluaran, dan penggajian ke PDF melalui dialog cetak browser.
+  const handleExportPdf = () => {
+    const periodLabel = salesPeriod === 'tahunan'
+      ? `Tahun ${selectedYear}`
+      : salesPeriod === 'bulanan'
+      ? `12 Bulan Tahun ${selectedYear}`
+      : salesPeriod === 'mingguan'
+      ? (selectedMonth === 'all' ? `Mingguan ${selectedYear}` : selectedMonthLabel || selectedMonth)
+      : (selectedMonth === 'all' ? 'Semua Periode' : selectedMonthLabel || selectedMonth);
+    const safe = (value: unknown) => String(value ?? '').replace(/[&<>"]/g, (char) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'
+    }[char] || char));
+    const txRows = filteredData.transactions.map((tx) => `
+      <tr><td>${safe(new Date(tx.date).toLocaleDateString('id-ID'))}</td>
+      <td>${safe(tx.invoiceNumber)}</td><td>${safe(tx.customerName)}</td>
+      <td>${safe(tx.paymentMethod)}</td><td class="num">${toRupiah(tx.totalRevenue)}</td>
+      <td class="num">${toRupiah(tx.totalCost)}</td>
+      <td class="num">${toRupiah(tx.totalRevenue - tx.totalCost)}</td></tr>`).join('');
+    const expenseRows = filteredData.expenses.map((item) => `
+      <tr><td>${safe(item.date)}</td><td>${safe(item.category)}</td>
+      <td>${safe(item.notes)}</td><td class="num">${toRupiah(item.amount)}</td></tr>`).join('');
+    const payrollRows = filteredData.payrolls.map((item) => `
+      <tr><td>${safe(item.paymentDate || item.periodStart || '-')}</td>
+      <td>${safe(item.employeeName)}</td><td class="num">${toRupiah(item.netSalary)}</td></tr>`).join('');
+    const html = `<!doctype html><html lang="id"><head><meta charset="utf-8">
+      <title>Rekap_TBERINA_${safe(periodLabel)}</title><style>
+      @page{size:A4 landscape;margin:12mm}body{font:11px Arial,sans-serif;color:#172033}
+      h1{font-size:20px;margin:0}h2{font-size:14px;margin:22px 0 8px}
+      .head{text-align:center;border-bottom:2px solid #1e293b;padding-bottom:12px}
+      .muted{color:#64748b}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px 0}
+      .metric{border:1px solid #cbd5e1;border-radius:6px;padding:9px}
+      .metric b{display:block;font-size:14px;margin-top:4px}
+      table{width:100%;border-collapse:collapse;margin:8px 0 16px}
+      th,td{border:1px solid #cbd5e1;padding:6px;text-align:left}
+      th{background:#f1f5f9}.num{text-align:right;white-space:nowrap}
+      .empty{color:#64748b;font-style:italic;padding:8px}
+      .sign{display:flex;justify-content:space-between;margin-top:35px;text-align:center}
+      .sign div{width:220px}.line{height:55px;border-bottom:1px solid #334155}
+      @media print{thead{display:table-header-group}tr{break-inside:avoid}}
+      </style></head><body>
+      <header class="head">
+      <h1>${safe(config.name)}</h1><div>${safe(config.address)} · ${safe(config.phone)}</div>
+      <h2>REKAP OPERASIONAL & KEUANGAN</h2><b>Periode: ${safe(periodLabel)}</b>
+      <div class="muted">Dicetak ${new Date().toLocaleString('id-ID')}</div></header>
+      <section class="metrics">
+      <div class="metric">Total Omzet<b>${toRupiah(financials.totalRevenue)}</b></div>
+      <div class="metric">Total HPP<b>${toRupiah(financials.totalCostOfGoods)}</b></div>
+      <div class="metric">Laba Kotor<b>${toRupiah(financials.grossProfit)}</b></div>
+      <div class="metric">Laba Bersih<b>${toRupiah(financials.netProfit)}</b></div>
+      </section>
+      <h2>Rincian Penjualan (${filteredData.transactions.length} transaksi)</h2>
+      ${txRows ? `<table><thead><tr><th>Tanggal</th><th>No. Nota</th><th>Pelanggan</th><th>Pembayaran</th><th>Omzet</th><th>HPP</th><th>Laba Kotor</th></tr></thead><tbody>${txRows}</tbody></table>` : '<p class="empty">Tidak ada transaksi pada periode ini.</p>'}
+      <h2>Pengeluaran (${filteredData.expenses.length} catatan)</h2>
+      ${expenseRows ? `<table><thead><tr><th>Tanggal</th><th>Kategori</th><th>Keterangan</th><th>Nominal</th></tr></thead><tbody>${expenseRows}</tbody></table>` : '<p class="empty">Tidak ada pengeluaran pada periode ini.</p>'}
+      <h2>Penggajian (${filteredData.payrolls.length} catatan)</h2>
+      ${payrollRows ? `<table><thead><tr><th>Tanggal Bayar/Periode</th><th>Karyawan</th><th>Gaji Bersih</th></tr></thead><tbody>${payrollRows}</tbody></table>` : '<p class="empty">Tidak ada data penggajian pada periode ini.</p>'}
+      <div class="sign"><div>Disusun oleh<div class="line"></div>Admin</div><div>Disetujui oleh<div class="line"></div>Pemilik TB. ERINA</div></div>
+      </body></html>`;
+    triggerHtmlPrint(html, `Rekap_TBERINA_${periodLabel}`);
+  };
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
       {/* Header with Title & Action Controls */}
@@ -786,6 +848,14 @@ export default function ReportsView({
               <FileUp className="w-3.5 h-3.5" /> Upload Excel
             </button>
           )}
+
+          <button
+            id="btn-export-report-pdf"
+            onClick={handleExportPdf}
+            className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-xs transition-colors"
+          >
+            <FileText className="w-3.5 h-3.5" /> Ekspor Rekap PDF
+          </button>
 
           <button
             id="btn-print-income-statement"
