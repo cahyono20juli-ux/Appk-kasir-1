@@ -32,6 +32,7 @@ import {
   LogIn,
   LogOut
 } from 'lucide-react';
+import { triggerHtmlPrint } from '../utils/printHelpers';
 import { 
   Employee, 
   EmployeeRoleDef, 
@@ -570,6 +571,49 @@ export default function EmployeeAttendanceView({
     }
   };
 
+  // Export rekap absensi harian ke PDF melalui dialog cetak Android/Chrome.
+  const handlePrintAttendanceRecap = () => {
+    const safe = (value: unknown) => String(value ?? '').replace(/[&<>"]/g, (char) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'
+    }[char] || char));
+    const rows = employees.filter((emp) => emp.status === 'Aktif').map((emp) => {
+      const record = getAttendanceForEmp(emp.id, selectedDate);
+      return `<tr><td>${safe(emp.name)}</td><td>${safe(emp.role)}</td>
+        <td>${safe(record?.status || 'Belum Absen')}</td>
+        <td>${safe(record?.checkInTime || '-')}</td><td>${safe(record?.checkOutTime || '-')}</td>
+        <td>${Number(record?.overtimeHours || 0).toFixed(1)}</td><td>${safe(record?.notes || '-')}</td></tr>`;
+    }).join('');
+    const html = `<!doctype html><html lang="id"><head><meta charset="utf-8">
+      <title>Rekap_Absensi_${selectedDate}</title><style>
+      @page{size:A4 landscape;margin:12mm}body{font:11px Arial,sans-serif;color:#172033}
+      header{text-align:center;border-bottom:2px solid #1e293b;padding-bottom:10px}
+      h1{font-size:20px;margin:0}h2{font-size:15px;margin:8px 0}
+      .stats{display:flex;gap:18px;justify-content:center;margin:14px 0;font-weight:bold}
+      table{width:100%;border-collapse:collapse;margin-top:12px}
+      th,td{border:1px solid #cbd5e1;padding:7px;text-align:left}
+      th{background:#f1f5f9}.muted{color:#64748b}
+      .sign{display:flex;justify-content:space-between;margin-top:36px;text-align:center}
+      .sign div{width:220px}.line{height:55px;border-bottom:1px solid #334155}
+      </style></head><body><header><h1>${safe(config.name || 'TB. ERINA')}</h1>
+      <div>${safe(config.address || '')} · ${safe(config.phone || '')}</div>
+      <h2>REKAP ABSENSI KARYAWAN</h2><b>Tanggal: ${safe(selectedDate)}</b>
+      <div class="muted">Dicetak ${new Date().toLocaleString('id-ID')}</div></header>
+      <div class="stats"><span>Total: ${dailyAttendanceStats.total}</span>
+      <span>Hadir: ${dailyAttendanceStats.hadir}</span>
+      <span>Setengah Hari: ${dailyAttendanceStats.setengah}</span>
+      <span>Izin: ${dailyAttendanceStats.izin}</span>
+      <span>Sakit: ${dailyAttendanceStats.sakit}</span>
+      <span>Alpa: ${dailyAttendanceStats.alpa}</span>
+      <span>Belum Absen: ${dailyAttendanceStats.belumAbsen}</span></div>
+      <table><thead><tr><th>Nama Karyawan</th><th>Jabatan</th><th>Status</th>
+      <th>Jam Masuk</th><th>Jam Pulang</th><th>Lembur (jam)</th><th>Catatan</th></tr></thead>
+      <tbody>${rows}</tbody></table>
+      <div class="sign"><div>Disusun oleh<div class="line"></div>Admin</div>
+      <div>Disetujui oleh<div class="line"></div>Pemilik TB. ERINA</div></div>
+      </body></html>`;
+    triggerHtmlPrint(html, `Rekap_Absensi_${selectedDate}`);
+  };
+
   // Print slip helper
   const handlePrint = () => {
     window.print();
@@ -706,6 +750,13 @@ export default function EmployeeAttendanceView({
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handlePrintAttendanceRecap}
+                className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors"
+              >
+                <Download className="w-4 h-4" /> Rekap PDF
+              </button>
               <button
                 type="button"
                 onClick={handleMarkAllPresent}
