@@ -864,7 +864,7 @@ export default function App() {
   }
 
   return (
-    <div className="flex bg-slate-100 min-h-screen text-slate-900">
+    <div className="flex bg-[#f4f7fa] min-h-screen min-h-dvh text-slate-900">
       
       {/* 1. Sidebar Navigation */}
       <Sidebar
@@ -885,7 +885,7 @@ export default function App() {
       <div className="flex-1 flex flex-col min-w-0">
         
         {/* Top Sticky Header */}
-        <header className="sticky top-0 bg-white border-b border-slate-200/80 px-4 md:px-8 flex items-center justify-between z-20 h-14 md:h-16 shadow-xs">
+        <header className="sticky top-0 bg-white/95 backdrop-blur-xl border-b border-slate-200/80 px-3 sm:px-4 md:px-8 flex items-center justify-between z-20 h-14 md:h-16 shadow-sm">
           <div className="flex items-center gap-3 min-w-0">
             {activeTab !== 'home' ? (
               <button
@@ -894,7 +894,7 @@ export default function App() {
                 onClick={() => setActiveTab('home')}
                 className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer whitespace-nowrap"
               >
-                <LayoutGrid className="w-3.5 h-3.5 text-[#0B4A8B]" />
+                <LayoutGrid className="w-3.5 h-3.5 text-[#184070]" />
                 <span>Menu Utama</span>
               </button>
             ) : (
@@ -940,7 +940,7 @@ export default function App() {
                     <div className="text-xs md:text-sm font-bold text-slate-800">{effectiveUser.username}</div>
                     <div className="text-[10px] text-slate-500 font-semibold uppercase tracking-wide">{effectiveUser.role}</div>
                   </div>
-                  <div className="w-9 h-9 rounded-full bg-[#0B4A8B] text-white flex items-center justify-center font-bold text-xs font-sans">
+                  <div className="w-9 h-9 rounded-full bg-[#184070] text-white flex items-center justify-center font-bold text-xs font-sans">
                     {effectiveUser.username.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                   </div>
                 </button>
@@ -952,7 +952,7 @@ export default function App() {
                       {persistentGoogleSession?.email || effectiveUser.email || effectiveUser.role}
                     </div>
                   </div>
-                  <div className="w-9 h-9 rounded-full bg-[#0B4A8B] text-white flex items-center justify-center font-bold text-xs font-sans">
+                  <div className="w-9 h-9 rounded-full bg-[#184070] text-white flex items-center justify-center font-bold text-xs font-sans">
                     {effectiveUser.username.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                   </div>
                 </div>
@@ -973,12 +973,12 @@ export default function App() {
         </header>
 
         {/* Dynamic Tab Workspace Container */}
-        <main className="p-3 sm:p-4 md:p-6 lg:p-8 flex-1 overflow-y-auto mt-14 md:mt-0 pb-24 md:pb-8">
+        <main className="p-3 sm:p-4 md:p-6 lg:p-8 flex-1 min-w-0 overflow-y-auto mt-14 md:mt-0 pb-24 md:pb-8 pb-safe">
           <Suspense
             fallback={
               <div className="flex items-center justify-center py-20">
                 <div className="flex items-center gap-3 bg-white px-5 py-3 rounded-2xl shadow-sm border border-slate-200 text-xs font-bold text-slate-600">
-                  <div className="w-4 h-4 border-2 border-[#0B4A8B] border-t-transparent rounded-full animate-spin" />
+                  <div className="w-4 h-4 border-2 border-[#184070] border-t-transparent rounded-full animate-spin" />
                   <span>Memuat modul...</span>
                 </div>
               </div>
