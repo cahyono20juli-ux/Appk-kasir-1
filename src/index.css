@@ -1,52 +1,79 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;950&family=JetBrains+Mono:wght@300;400;500;600;700;850&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-brand-blue: #184070;
+  --color-brand-green: #78c038;
 }
 
-/* Base style resets & fast mobile touch optimizations */
-html,
-body {
+:root {
+  color-scheme: light;
+  --brand-blue: #184070;
+  --brand-blue-deep: #103456;
+  --brand-green: #78c038;
+  --brand-green-soft: #eff8e8;
+  --app-bg: #f4f7fa;
+  --surface: #ffffff;
+  --ink: #17212b;
+  --muted: #64748b;
+  --line: #e5ebf0;
+}
+
+* { box-sizing: border-box; }
+html, body, #root {
+  min-height: 100%;
+  width: 100%;
+  margin: 0;
+}
+html, body {
   font-family: var(--font-sans);
-  background-color: #f9fafb;
-  color: #1f2937;
+  background: var(--app-bg);
+  color: var(--ink);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
   overscroll-behavior-y: contain;
 }
+body { min-width: 320px; }
+button, a, [role="button"] { touch-action: manipulation; }
+button { font: inherit; }
+input, select, textarea { font: inherit; }
+:focus-visible {
+  outline: 2px solid var(--brand-green);
+  outline-offset: 2px;
+}
+::selection { background: #78c03835; color: var(--brand-blue-deep); }
 
-button,
-a,
-[role="button"] {
-  touch-action: manipulation;
-}
+.pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.pt-safe { padding-top: env(safe-area-inset-top, 0px); }
 
-.pb-safe {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-}
+/* Consistent lightweight surfaces across feature modules */
+.bg-slate-100 { background-color: var(--app-bg); }
+.rounded-2xl, .rounded-3xl { box-shadow: 0 2px 12px rgba(16, 52, 86, .045); }
+button, a { -webkit-user-select: none; user-select: none; }
+button:active { transform: translateY(0.5px); }
+img { max-width: 100%; }
 
-/* Customize scrollbars for clean dashboards */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: #e5e7eb;
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #d1d5db;
-}
+/* Clean compact scrollbars */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5df; border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: #9aa9b8; }
 
-/* Interactive printing rules to keep standard app layout tidy */
-@media print {
-  body {
-    background-color: #fff;
+@media (max-width: 767px) {
+  body { font-size: 14px; }
+  input, select, textarea { max-width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
   }
+}
+@media print {
+  html, body { background: #fff !important; }
 }
