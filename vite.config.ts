@@ -22,12 +22,12 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'Bangunan POS',
-          short_name: 'Bangunan POS',
+          name: 'TB.ERINA',
+          short_name: 'TB.ERINA',
           description:
-            'Aplikasi Kasir POS, Inventaris Material Bangunan, dan Laporan Keuangan Bangunan POS untuk Android & Desktop.',
-          theme_color: '#0f172a',
-          background_color: '#0f172a',
+            'Aplikasi Kasir POS, Inventaris Material Bangunan, dan Laporan Keuangan TB.ERINA untuk Android & Desktop.',
+          theme_color: '#184070',
+          background_color: '#f4f7fa',
           display: 'standalone',
           start_url: '/',
           scope: '/',
