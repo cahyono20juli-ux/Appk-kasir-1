@@ -84,7 +84,7 @@ export default function Sidebar({
   return (
     <>
       {/* Mobile Header Bar */}
-      <div className="md:hidden flex items-center justify-between bg-[#103456] text-white px-3.5 h-14 fixed top-0 left-0 right-0 z-40 border-b border-white/10 shadow-lg">
+      <div className="md:hidden flex items-center justify-between bg-[#17351B] text-white px-3.5 h-14 fixed top-0 left-0 right-0 z-40 border-b border-white/10 shadow-lg">
         <button
           type="button"
           onClick={() => {
@@ -124,13 +124,13 @@ export default function Sidebar({
 
       {/* Main Sidebar Container */}
       <aside
-        className={`fixed md:sticky top-0 bottom-0 left-0 z-40 w-64 bg-[#103456] text-slate-300 flex flex-col justify-between border-r border-white/10 shadow-xl transition-transform duration-300 ease-in-out h-screen
+        className={`fixed md:sticky top-0 bottom-0 left-0 z-40 w-[min(86vw,20rem)] md:w-64 bg-[#49B900] text-[#101810] flex flex-col justify-between border-r border-white/10 shadow-xl transition-transform duration-300 ease-in-out h-screen
           ${isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
         `}
       >
         <div className="flex flex-col flex-1 overflow-y-auto">
           {/* Logo Brand Header */}
-          <div className="p-5 border-b border-slate-800 flex items-center justify-between gap-2">
+          <div className="p-5 border-b border-black/15 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => {
@@ -152,7 +152,7 @@ export default function Sidebar({
             <button
               id="btn-close-sidebar-mobile"
               type="button"
-              className="md:hidden p-1 text-slate-400 hover:text-white cursor-pointer"
+              className="md:hidden p-1 text-[#142014] hover:text-black cursor-pointer"
               onClick={() => setIsOpen(false)}
             >
               <X className="w-5 h-5" />
@@ -195,17 +195,17 @@ export default function Sidebar({
                   }}
                   className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-200 group cursor-pointer ${
                     isActive
-                      ? 'bg-white/10 text-white font-semibold ring-1 ring-inset ring-white/10'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
+                      ? 'bg-white text-[#102010] font-bold shadow-sm ring-1 ring-inset ring-black/10'
+                      : 'text-[#102010] hover:text-black hover:bg-white/35'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <Icon
                       className={`w-4 h-4 shrink-0 ${
-                        isActive ? 'text-[#78C038]' : 'text-slate-400 group-hover:text-white'
+                        isActive ? 'text-[#2F8500]' : 'text-[#17351B] group-hover:text-black'
                       }`}
                     />
-                    <span className="truncate">{item.label}</span>
+                    <span className="min-w-0 flex-1 whitespace-normal break-words text-left leading-snug">{item.label}</span>
                   </div>
                   {item.badge !== undefined && (
                     <span
@@ -225,7 +225,7 @@ export default function Sidebar({
         </div>
 
         {/* Footer Brand Info & Quick Settings */}
-        <div className="p-4 border-t border-slate-800 bg-slate-900/90 space-y-2">
+        <div className="p-4 border-t border-[#17351B] bg-[#142719] space-y-2">
           {onOpenReceiptSettings && (
             <button
               id="btn-sidebar-receipt-settings"
@@ -234,11 +234,11 @@ export default function Sidebar({
                 setActiveTab('settings');
                 setIsOpen(false);
               }}
-              className="w-full flex items-center justify-between px-3.5 py-2.5 bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 rounded-xl text-xs font-bold border border-slate-700/60 transition-colors cursor-pointer"
+              className="w-full flex items-center justify-between px-3.5 py-2.5 bg-white hover:bg-[#EAF8E4] text-[#142719] rounded-xl text-xs font-bold border border-slate-700/60 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2.5">
                 <Sliders className="w-4 h-4 text-[#78C038]" />
-                <span>Pengaturan Cetak & Toko</span>
+                <span className="text-left leading-snug">Pengaturan Cetak & Toko</span>
               </div>
               <span className="text-[10px] text-slate-400">Atur</span>
             </button>
@@ -249,7 +249,7 @@ export default function Sidebar({
             id="btn-sidebar-download-apk"
             href="/TB_ERINA_Kasir.apk"
             download="TB_ERINA_Kasir.apk"
-            className="w-full flex items-center justify-between px-3.5 py-2.5 bg-[#184070]/40 hover:bg-[#184070]/70 text-sky-200 rounded-xl text-xs font-bold border border-sky-700/50 transition-colors"
+            className="w-full flex items-center justify-between px-3.5 py-2.5 bg-[#49B900] hover:bg-[#62CF16] text-[#102010] rounded-xl text-xs font-bold border border-[#8CE65C] transition-colors"
           >
             <div className="flex items-center gap-2.5">
               <Download className="w-4 h-4 text-[#78C038]" />
@@ -263,7 +263,7 @@ export default function Sidebar({
             id="btn-sidebar-download-zip"
             href="/TB_ERINA_Aplikasi_Kasir.zip"
             download="TB_ERINA_Aplikasi_Kasir.zip"
-            className="w-full flex items-center justify-between px-3.5 py-2.5 bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-300 rounded-xl text-xs font-bold border border-emerald-800/60 transition-colors"
+            className="w-full flex items-center justify-between px-3.5 py-2.5 bg-white hover:bg-[#EAF8E4] text-[#142719] rounded-xl text-xs font-bold border border-emerald-800/60 transition-colors"
           >
             <div className="flex items-center gap-2.5">
               <Download className="w-4 h-4 text-emerald-400" />
@@ -308,7 +308,7 @@ export default function Sidebar({
                 setIsOpen(false);
               }}
               className={`relative flex flex-col items-center justify-center flex-1 py-1 rounded-xl transition-colors active:scale-95 ${
-                isActive ? 'text-[#184070]' : 'text-slate-500 hover:text-slate-800'
+                isActive ? 'text-[#2F8500]' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <div className={`p-1 rounded-lg ${isActive ? 'bg-[#184070]/10' : ''}`}>
