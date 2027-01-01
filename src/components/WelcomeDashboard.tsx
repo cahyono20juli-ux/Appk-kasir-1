@@ -20,6 +20,7 @@ import {
 } from '../utils/authSession';
 import {
   signInOrRegisterDirectEmail,
+  sendDirectEmailPasswordReset,
   signInWithGmailPopup,
 } from '../services/firebaseAuthService';
 import {
@@ -173,6 +174,23 @@ export default function WelcomeDashboard({
           ? err.message
           : 'Gagal memproses akun email. Periksa email dan kata sandi Anda.'
       );
+    } finally {
+      setIsDirectLoading(false);
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    if (!directEmail.trim()) {
+      setGmailError('Masukkan alamat email terlebih dahulu, lalu tekan Lupa Kata Sandi.');
+      return;
+    }
+    setIsDirectLoading(true);
+    setGmailError(null);
+    try {
+      await sendDirectEmailPasswordReset(directEmail);
+      setGmailError('Jika email tersebut terdaftar pada sistem Firebase, tautan reset kata sandi telah dikirim. Periksa Kotak Masuk atau Spam.');
+    } catch (err) {
+      setGmailError(err instanceof Error ? err.message : 'Gagal mengirim tautan reset. Periksa koneksi dan email.');
     } finally {
       setIsDirectLoading(false);
     }
@@ -506,6 +524,18 @@ export default function WelcomeDashboard({
                     )}
                   </button>
                 </form>
+
+                {directMode === 'login' && (
+                  <button
+                    id="welcome-btn-password-reset"
+                    type="button"
+                    disabled={isDirectLoading || isGmailLoading}
+                    onClick={handlePasswordReset}
+                    className="w-full text-sm font-bold text-[#184070] hover:underline disabled:opacity-60"
+                  >
+                    Lupa Kata Sandi?
+                  </button>
+                )}
 
                 {/* Divider */}
                 <div className="flex items-center gap-2.5 text-[11px] text-slate-400 font-semibold">
