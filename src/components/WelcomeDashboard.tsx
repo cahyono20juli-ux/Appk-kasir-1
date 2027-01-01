@@ -286,7 +286,7 @@ export default function WelcomeDashboard({
         {/* Left: Ucapan Selamat Datang & Grafik Simpel */}
         <section className="lg:col-span-7 bg-white border border-slate-200/80 rounded-3xl p-6 sm:p-8 flex flex-col justify-between space-y-6">
           <div className="space-y-2">
-            <p className="text-xs font-bold text-[#0B4A8B]">
+            <p className="text-xs font-bold text-[#184070]">
               {config.name}
             </p>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 text-balance">
@@ -321,7 +321,7 @@ export default function WelcomeDashboard({
                       </span>
                       <div className="w-full max-w-[40px] flex-1 flex items-end">
                         <div
-                          className="w-full rounded-t-lg bg-[#0B4A8B] transition-all duration-300"
+                          className="w-full rounded-t-lg bg-[#184070] transition-all duration-300"
                           style={{ height: `${point.heightPct}%` }}
                           title={`${point.label}: Rp ${point.revenue.toLocaleString('id-ID')} (${point.count} nota)`}
                         />
@@ -400,7 +400,7 @@ export default function WelcomeDashboard({
                       }}
                       className={`py-1.5 px-2.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                         directMode === 'register'
-                          ? 'bg-white text-[#0B4A8B] shadow-xs'
+                          ? 'bg-white text-[#184070] shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
@@ -415,7 +415,7 @@ export default function WelcomeDashboard({
                       }}
                       className={`py-1.5 px-2.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                         directMode === 'login'
-                          ? 'bg-white text-[#0B4A8B] shadow-xs'
+                          ? 'bg-white text-[#184070] shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
@@ -437,7 +437,7 @@ export default function WelcomeDashboard({
                         value={directName}
                         onChange={(e) => setDirectName(e.target.value)}
                         placeholder="Contoh: Toko Maju / Budi"
-                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B4A8B]"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#184070]"
                       />
                     </div>
                   )}
@@ -456,7 +456,7 @@ export default function WelcomeDashboard({
                       value={directEmail}
                       onChange={(e) => setDirectEmail(e.target.value)}
                       placeholder="nama@gmail.com"
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B4A8B]"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#184070]"
                     />
                   </div>
 
@@ -477,7 +477,7 @@ export default function WelcomeDashboard({
                         value={directPassword}
                         onChange={(e) => setDirectPassword(e.target.value)}
                         placeholder="Buat kata sandi khusus aplikasi"
-                        className="w-full pl-9 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B4A8B]"
+                        className="w-full pl-9 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#184070]"
                       />
                     </div>
                   </div>
@@ -486,7 +486,7 @@ export default function WelcomeDashboard({
                     id="welcome-btn-direct-submit"
                     type="submit"
                     disabled={isDirectLoading || isGmailLoading}
-                    className="w-full py-3 px-4 rounded-2xl bg-[#0B4A8B] hover:bg-[#093B6E] disabled:opacity-60 text-white font-black text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    className="w-full py-3 px-4 rounded-2xl bg-[#184070] hover:bg-[#093B6E] disabled:opacity-60 text-white font-black text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
                     {isDirectLoading ? (
                       <>
@@ -524,12 +524,12 @@ export default function WelcomeDashboard({
                 >
                   {isGmailLoading ? (
                     <>
-                      <div className="w-3.5 h-3.5 border-2 border-[#0B4A8B] border-t-transparent rounded-full animate-spin" />
+                      <div className="w-3.5 h-3.5 border-2 border-[#184070] border-t-transparent rounded-full animate-spin" />
                       <span>Menghubungkan Pop-up Google...</span>
                     </>
                   ) : (
                     <>
-                      <Mail className="w-3.5 h-3.5 text-[#0B4A8B]" />
+                      <Mail className="w-3.5 h-3.5 text-[#184070]" />
                       <span>Masuk Cepat via Pop-up Google</span>
                     </>
                   )}
@@ -547,7 +547,7 @@ export default function WelcomeDashboard({
                     }}
                     className="w-full py-2.5 px-4 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
-                    <KeyRound className="w-3.5 h-3.5 text-[#0B4A8B]" />
+                    <KeyRound className="w-3.5 h-3.5 text-[#184070]" />
                     <span>Masuk dengan PIN Hak Akses User</span>
                   </button>
                 </div>
@@ -569,7 +569,7 @@ export default function WelcomeDashboard({
                     <ArrowLeft className="w-3.5 h-3.5" />
                     <span>Kembali ke Login Gmail</span>
                   </button>
-                  <span className="text-[11px] font-bold text-[#0B4A8B]">PIN Hak Akses</span>
+                  <span className="text-[11px] font-bold text-[#184070]">PIN Hak Akses</span>
                 </div>
 
                 <div className="grid grid-cols-1 gap-1.5 max-h-36 overflow-y-auto pr-0.5">
@@ -587,7 +587,7 @@ export default function WelcomeDashboard({
                         }}
                         className={`w-full px-3.5 py-2.5 rounded-2xl border text-left flex items-center justify-between transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#0B4A8B]/5 border-[#0B4A8B]'
+                            ? 'bg-[#184070]/5 border-[#184070]'
                             : 'bg-slate-50 border-slate-200/80 hover:bg-slate-100'
                         }`}
                       >
@@ -598,7 +598,7 @@ export default function WelcomeDashboard({
                             {u.email ? ` · ${u.email}` : ''}
                           </div>
                         </div>
-                        <span className={`text-[10px] font-bold ${active ? 'text-[#0B4A8B]' : 'text-slate-400'}`}>
+                        <span className={`text-[10px] font-bold ${active ? 'text-[#184070]' : 'text-slate-400'}`}>
                           {active ? 'Dipilih' : 'Pilih'}
                         </span>
                       </button>
@@ -616,7 +616,7 @@ export default function WelcomeDashboard({
                         key={idx}
                         className={`w-3.5 h-3.5 rounded-full border-2 transition-all duration-150 ${
                           pin.length > idx
-                            ? 'bg-[#0B4A8B] border-[#0B4A8B] scale-110'
+                            ? 'bg-[#184070] border-[#184070] scale-110'
                             : 'border-slate-300 bg-white'
                         } ${pinErrorMsg ? 'border-red-500 bg-red-500' : ''}`}
                       />
@@ -679,7 +679,7 @@ export default function WelcomeDashboard({
                 onClick={() => attemptPinLogin(pin)}
                 className={`w-full py-3 rounded-2xl font-black text-xs flex items-center justify-center gap-2 transition-colors ${
                   pin.length === 4
-                    ? 'bg-[#0B4A8B] hover:bg-[#093B6E] text-white cursor-pointer'
+                    ? 'bg-[#184070] hover:bg-[#093B6E] text-white cursor-pointer'
                     : 'bg-slate-100 text-slate-400 cursor-not-allowed'
                 }`}
               >
