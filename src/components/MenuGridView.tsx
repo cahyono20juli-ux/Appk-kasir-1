@@ -49,17 +49,17 @@ const COLOR_STYLES: Record<
 > = {
   blue: {
     name: 'Biru',
-    iconBg: 'bg-[#0B4A8B]/10',
-    iconText: 'text-[#0B4A8B]',
-    hoverBorder: 'hover:border-[#0B4A8B]/50',
-    accentBar: 'bg-[#0B4A8B]',
+    iconBg: 'bg-[#184070]/10',
+    iconText: 'text-[#184070]',
+    hoverBorder: 'hover:border-[#184070]/50',
+    accentBar: 'bg-[#184070]',
   },
   green: {
     name: 'Hijau',
-    iconBg: 'bg-[#56C20A]/15',
-    iconText: 'text-[#3F9105]',
-    hoverBorder: 'hover:border-[#56C20A]/60',
-    accentBar: 'bg-[#56C20A]',
+    iconBg: 'bg-[#78C038]/15',
+    iconText: 'text-[#4F8E20]',
+    hoverBorder: 'hover:border-[#78C038]/60',
+    accentBar: 'bg-[#78C038]',
   },
   orange: {
     name: 'Oranye',
@@ -480,7 +480,7 @@ export default function MenuGridView({
           <div className="min-w-0 border-l border-slate-200 pl-2.5">
             <div className="text-xs font-black text-slate-900 truncate">{config.name || 'Bangunan POS'}</div>
             <div className="text-[10px] text-slate-500 truncate">
-              {currentUser.username} · <span className="uppercase font-bold text-[#0B4A8B]">{currentUser.role}</span>
+              {currentUser.username} · <span className="uppercase font-bold text-[#184070]">{currentUser.role}</span>
             </div>
           </div>
         </div>
@@ -493,7 +493,7 @@ export default function MenuGridView({
             className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
             title="Kelola & Ubah Akun Sinkronisasi"
           >
-            <KeyRound className="w-3.5 h-3.5 text-[#0B4A8B]" />
+            <KeyRound className="w-3.5 h-3.5 text-[#184070]" />
             <span className="hidden xs:inline">Akun</span>
           </button>
 
@@ -506,8 +506,8 @@ export default function MenuGridView({
             }}
             className={`px-2.5 py-1.5 rounded-xl font-bold text-[11px] flex items-center gap-1 cursor-pointer transition-colors ${
               isEditMode
-                ? 'bg-[#56C20A] text-white'
-                : 'bg-[#0B4A8B] hover:bg-[#093B6E] text-white'
+                ? 'bg-[#78C038] text-white'
+                : 'bg-[#184070] hover:bg-[#093B6E] text-white'
             }`}
           >
             {isEditMode ? <Check className="w-3.5 h-3.5" /> : <SlidersHorizontal className="w-3.5 h-3.5" />}
@@ -541,7 +541,7 @@ export default function MenuGridView({
             }}
             className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
               isPaged4x2
-                ? 'bg-[#0B4A8B] text-white'
+                ? 'bg-[#184070] text-white'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
@@ -556,7 +556,7 @@ export default function MenuGridView({
             }}
             className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
               !isPaged4x2
-                ? 'bg-[#0B4A8B] text-white'
+                ? 'bg-[#184070] text-white'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
@@ -651,7 +651,7 @@ export default function MenuGridView({
               } ${
                 isEditMode
                   ? isSwapSelected
-                    ? 'ring-2 ring-[#56C20A] border-[#56C20A]'
+                    ? 'ring-2 ring-[#78C038] border-[#78C038]'
                     : 'cursor-default'
                   : `cursor-pointer ${palette.hoverBorder} hover:shadow-sm active:scale-[0.97]`
               }`}
@@ -718,7 +718,7 @@ export default function MenuGridView({
                     }
                     className={`px-1.5 py-0.5 rounded text-[9px] font-bold cursor-pointer ${
                       isSwapSelected
-                        ? 'bg-[#56C20A] text-white'
+                        ? 'bg-[#78C038] text-white'
                         : 'bg-slate-100 text-slate-700'
                     }`}
                   >
@@ -761,7 +761,7 @@ export default function MenuGridView({
               onClick={() => setPageIndex(i)}
               className={`w-8 h-8 rounded-xl font-mono text-xs font-bold transition-colors cursor-pointer ${
                 safePageIndex === i
-                  ? 'bg-[#0B4A8B] text-white'
+                  ? 'bg-[#184070] text-white'
                   : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
               }`}
             >
@@ -850,7 +850,7 @@ export default function MenuGridView({
               <button
                 type="button"
                 onClick={saveTileCustomizer}
-                className="flex-1 py-2 rounded-xl bg-[#0B4A8B] text-white text-xs font-bold cursor-pointer"
+                className="flex-1 py-2 rounded-xl bg-[#184070] text-white text-xs font-bold cursor-pointer"
               >
                 Simpan
               </button>
