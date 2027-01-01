@@ -2,6 +2,7 @@ import {
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  sendPasswordResetEmail,
   signInWithPopup,
   signOut,
   updateProfile,
@@ -392,4 +393,14 @@ export async function signOutFirebaseAuth(): Promise<void> {
   } catch {
     // ignore signout error if already signed out
   }
+}
+
+
+/** Send Firebase's secure password-reset email for an existing email/password account. */
+export async function sendDirectEmailPasswordReset(email: string): Promise<void> {
+  const cleanEmail = email.trim().toLowerCase();
+  if (!isValidEmailAddress(cleanEmail)) {
+    throw new Error('Masukkan alamat email yang terdaftar terlebih dahulu.');
+  }
+  await sendPasswordResetEmail(auth, cleanEmail);
 }
