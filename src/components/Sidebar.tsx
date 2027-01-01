@@ -84,7 +84,7 @@ export default function Sidebar({
   return (
     <>
       {/* Mobile Header Bar */}
-      <div className="md:hidden flex items-center justify-between bg-slate-900 text-white px-3.5 h-14 fixed top-0 left-0 right-0 z-40 border-b border-slate-800 shadow-md">
+      <div className="md:hidden flex items-center justify-between bg-[#103456] text-white px-3.5 h-14 fixed top-0 left-0 right-0 z-40 border-b border-white/10 shadow-lg">
         <button
           type="button"
           onClick={() => {
@@ -124,7 +124,7 @@ export default function Sidebar({
 
       {/* Main Sidebar Container */}
       <aside
-        className={`fixed md:sticky top-0 bottom-0 left-0 z-40 w-64 bg-slate-900 text-slate-300 flex flex-col justify-between border-r border-slate-800 shadow-2xl transition-transform duration-300 ease-in-out h-screen
+        className={`fixed md:sticky top-0 bottom-0 left-0 z-40 w-64 bg-[#103456] text-slate-300 flex flex-col justify-between border-r border-white/10 shadow-xl transition-transform duration-300 ease-in-out h-screen
           ${isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
         `}
       >
@@ -193,16 +193,16 @@ export default function Sidebar({
                     setActiveTab(item.id);
                     setIsOpen(false);
                   }}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 group cursor-pointer ${
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-200 group cursor-pointer ${
                     isActive
-                      ? 'bg-[#0B4A8B] text-white font-semibold'
+                      ? 'bg-white/10 text-white font-semibold ring-1 ring-inset ring-white/10'
                       : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <Icon
                       className={`w-4 h-4 shrink-0 ${
-                        isActive ? 'text-[#56C20A]' : 'text-slate-400 group-hover:text-white'
+                        isActive ? 'text-[#78C038]' : 'text-slate-400 group-hover:text-white'
                       }`}
                     />
                     <span className="truncate">{item.label}</span>
@@ -211,7 +211,7 @@ export default function Sidebar({
                     <span
                       className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full shrink-0 ${
                         isActive
-                          ? 'bg-white text-[#0B4A8B]'
+                          ? 'bg-white text-[#184070]'
                           : 'bg-red-500/20 text-red-300 border border-red-500/30'
                       }`}
                     >
@@ -237,7 +237,7 @@ export default function Sidebar({
               className="w-full flex items-center justify-between px-3.5 py-2.5 bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 rounded-xl text-xs font-bold border border-slate-700/60 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2.5">
-                <Sliders className="w-4 h-4 text-[#56C20A]" />
+                <Sliders className="w-4 h-4 text-[#78C038]" />
                 <span>Pengaturan Cetak & Toko</span>
               </div>
               <span className="text-[10px] text-slate-400">Atur</span>
@@ -249,13 +249,13 @@ export default function Sidebar({
             id="btn-sidebar-download-apk"
             href="/TB_ERINA_Kasir.apk"
             download="TB_ERINA_Kasir.apk"
-            className="w-full flex items-center justify-between px-3.5 py-2.5 bg-[#0B4A8B]/40 hover:bg-[#0B4A8B]/70 text-sky-200 rounded-xl text-xs font-bold border border-sky-700/50 transition-colors"
+            className="w-full flex items-center justify-between px-3.5 py-2.5 bg-[#184070]/40 hover:bg-[#184070]/70 text-sky-200 rounded-xl text-xs font-bold border border-sky-700/50 transition-colors"
           >
             <div className="flex items-center gap-2.5">
-              <Download className="w-4 h-4 text-[#56C20A]" />
+              <Download className="w-4 h-4 text-[#78C038]" />
               <span>Unduh APK Android</span>
             </div>
-            <span className="text-[10px] font-mono text-[#56C20A]">APK</span>
+            <span className="text-[10px] font-mono text-[#78C038]">APK</span>
           </a>
 
           {/* Direct Download ZIP Button */}
@@ -294,7 +294,7 @@ export default function Sidebar({
       {/* Mobile Native Bottom Navigation Bar */}
       <nav
         aria-label="Navigasi Cepat Mobile"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 flex items-center justify-around px-1 pt-1.5 pb-1.5 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-xl border-t border-slate-200/80 pb-safe flex items-center justify-around px-1 pt-1.5 pb-1.5 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]"
       >
         {bottomNavItems.map((item) => {
           const Icon = item.icon;
@@ -308,10 +308,10 @@ export default function Sidebar({
                 setIsOpen(false);
               }}
               className={`relative flex flex-col items-center justify-center flex-1 py-1 rounded-xl transition-colors active:scale-95 ${
-                isActive ? 'text-[#0B4A8B]' : 'text-slate-500 hover:text-slate-800'
+                isActive ? 'text-[#184070]' : 'text-slate-500 hover:text-slate-800'
               }`}
             >
-              <div className={`p-1 rounded-lg ${isActive ? 'bg-[#0B4A8B]/10' : ''}`}>
+              <div className={`p-1 rounded-lg ${isActive ? 'bg-[#184070]/10' : ''}`}>
                 <Icon className="w-5 h-5" />
               </div>
               <span
